@@ -5,6 +5,18 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.34.0] - 2026-11-14
+
+### Added
+- `success_signal` on prototype steps in the user test YAML: the name of a
+  marker in the prototype that means the participant completed the activity.
+  The AI moderator's next question is then told whether they completed it.
+  `usertests validate` checks it, `usertests example` shows it.
+- `usertests snippet` prints a `recorder.js` that reports marked screens
+  (`data-podojo-on-show`) and buttons (`data-podojo-on-click`) to the test, and
+  explains how to mark them. Prototypes with the previous `recorder.js` keep
+  recording as before; they just report no signals.
+
 ## [1.33.1] - 2026-11-14
 
 ### Changed

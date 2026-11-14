@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -18,6 +19,7 @@ REQUIRED_FIELDS = ["usertest_id", "title", "prototype_url", "steps"]
 VALID_STEP_TYPES = {"screen", "prototype"}
 VALID_STEP_VARIANTS = {"question", "task", "instruction", "ai-question"}
 REQUIRED_STEP_FIELDS = ["type", "title"]
+SIGNAL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 # The rrweb.record() call lives in recorder.js rather than an inline <script>:
 # Boltable's CSP refuses inline scripts, so an inline call never runs there.
@@ -38,6 +40,59 @@ RECORDER_JS = """\
     },
     checkoutEveryNms: 30000,
   });
+})();
+
+// Signals: tell the test when a marked moment happens in the prototype.
+//   <section data-podojo-on-show="setup-complete">      this screen is shown
+//   <button data-podojo-on-click="booking-confirmed">   this button is clicked
+(function initSignals() {
+  var SHOW = "data-podojo-on-show";
+  var CLICK = "data-podojo-on-click";
+
+  function send(name, on) {
+    if (name) window.parent.postMessage({ type: "podojo-signal", name: name, on: on }, "*");
+  }
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      var el = event.target instanceof Element ? event.target.closest("[" + CLICK + "]") : null;
+      if (el) send(el.getAttribute(CLICK), "click");
+    },
+    true
+  );
+
+  // Shown = laid out inside the visible area (the observer knows) and not
+  // hidden by its styles (a screen can be in place while still transparent).
+  var onScreen = new WeakMap();
+  var shown = new WeakSet();
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      onScreen.set(entry.target, entry.isIntersecting);
+    });
+  });
+
+  function hidden(el) {
+    if (getComputedStyle(el).visibility !== "visible") return true;
+    for (var node = el; node; node = node.parentElement) {
+      if (getComputedStyle(node).opacity === "0") return true;
+    }
+    return false;
+  }
+
+  setInterval(function () {
+    document.querySelectorAll("[" + SHOW + "]").forEach(function (el) {
+      if (!onScreen.has(el)) {
+        onScreen.set(el, false);
+        observer.observe(el);
+        return;
+      }
+      var isShown = onScreen.get(el) && !hidden(el);
+      if (isShown && !shown.has(el)) send(el.getAttribute(SHOW), "show");
+      if (isShown) shown.add(el);
+      else shown.delete(el);
+    });
+  }, 250);
 })();"""
 
 RECORDER_SNIPPET = f"""\
@@ -50,6 +105,15 @@ RECORDER_SNIPPET = f"""\
 {RECORDER_JS}
 
 Copy both exactly – any change stops the recording.
+
+3. Optional: tell the test when a participant completed an activity. Mark the
+   screen they have to reach, or the button they have to click, in your pages:
+
+<section data-podojo-on-show="setup-complete">
+<button data-podojo-on-click="booking-confirmed">
+
+   Then name it on that activity's prototype step in the test:
+   success_signal: setup-complete
 """
 
 EXAMPLE_YAML = """\
@@ -189,6 +253,12 @@ ai_moderator: true
 # Optional on prototype steps: url — overrides prototype_url for that step only, so the
 # iframe loads this URL instead (e.g. same prototype in a different state via a query
 # param, like ?state=basic-active)
+# Optional on prototype steps: success_signal — the name of a marker in the prototype
+# that means the participant completed the activity: data-podojo-on-show="<name>" on
+# the screen they have to reach, or data-podojo-on-click="<name>" on the button they
+# have to click (needs the current recorder.js, see `podojo usertests snippet`). The
+# AI moderator's next question is then told whether they completed it. Left out,
+# the moderator is told nothing about how the activity went.
 steps:
   - type: screen
     variant: ai-question
@@ -209,6 +279,7 @@ steps:
       Using the prototype below, try to buy a pair of running shoes.
       Think aloud as you go through each step.
     # url: https://figma.com/proto/abc123?state=basic-active
+    # success_signal: order-confirmed
 
   - type: screen
     variant: ai-question
@@ -275,6 +346,20 @@ def validate_usertest_data(data: dict) -> list[str]:
                     )
                 if "url" in step and not (isinstance(step["url"], str) and step["url"]):
                     errors.append(f"Step {i}: 'url' must be a non-empty string")
+                # Like the ai-question fields, `usertests get` prints it as null on every step.
+                success_signal = step.get("success_signal")
+                if success_signal is not None:
+                    if step_type != "prototype":
+                        errors.append(
+                            f"Step {i}: 'success_signal' is only allowed on prototype steps"
+                        )
+                    elif not (
+                        isinstance(success_signal, str) and SIGNAL_NAME.match(success_signal)
+                    ):
+                        errors.append(
+                            f"Step {i}: 'success_signal' must be a name of letters, digits, "
+                            "'-' and '_' (e.g. order-confirmed)"
+                        )
                 is_ai_question = step_type == "screen" and variant == "ai-question"
                 if is_ai_question:
                     text = step.get("text")

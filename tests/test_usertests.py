@@ -701,6 +701,11 @@ def test_snippet(runner):
     assert "rrweb.record" in result.output
     # the recording must start from recorder.js: Boltable refuses inline scripts
     assert "<script>" not in result.output
+    # recorder.js also reports the screens and buttons a designer marked
+    assert 'type: "podojo-signal"' in result.output
+    assert "data-podojo-on-show" in result.output
+    assert "data-podojo-on-click" in result.output
+    assert "success_signal: setup-complete" in result.output
 
 
 def _validate_steps(runner, tmp_path, steps_yaml):
@@ -787,6 +792,44 @@ def test_validate_null_ai_question_fields_on_other_steps(runner, tmp_path):
         runner,
         tmp_path,
         "  - type: prototype\n    title: Task\n    probe_for: null\n    max_follow_ups: null\n",
+    )
+
+    assert result.exit_code == 0
+
+
+def test_validate_success_signal_on_a_prototype_step(runner, tmp_path):
+    result = _validate_steps(
+        runner, tmp_path, "  - type: prototype\n    title: Task\n    success_signal: order-confirmed\n"
+    )
+
+    assert result.exit_code == 0
+
+
+def test_validate_success_signal_rejected_on_screen_steps(runner, tmp_path):
+    result = _validate_steps(
+        runner,
+        tmp_path,
+        "  - type: screen\n    variant: task\n    title: Task\n    success_signal: order-confirmed\n",
+    )
+
+    assert result.exit_code == 1
+    assert "'success_signal' is only allowed on prototype steps" in result.output
+
+
+def test_validate_success_signal_must_be_a_plain_name(runner, tmp_path):
+    for value in ('"order confirmed"', "5", '""'):
+        result = _validate_steps(
+            runner, tmp_path, f"  - type: prototype\n    title: Task\n    success_signal: {value}\n"
+        )
+
+        assert result.exit_code == 1
+        assert "'success_signal' must be a name" in result.output
+
+
+def test_validate_null_success_signal_on_other_steps(runner, tmp_path):
+    # `usertests get` prints every stored step with this key.
+    result = _validate_steps(
+        runner, tmp_path, "  - type: screen\n    variant: task\n    title: Task\n    success_signal: null\n"
     )
 
     assert result.exit_code == 0

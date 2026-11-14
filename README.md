@@ -116,6 +116,13 @@ interviewer asks every question and follows up, and question steps use
 on their own (`variant: question`). Mixing the two variants is rejected. The AI
 moderator also reads task and instruction steps aloud, word for word.
 
+A prototype can tell the test when a participant completed an activity. Mark
+the screen they have to reach with `data-podojo-on-show="<name>"`, or the button
+they have to click with `data-podojo-on-click="<name>"`, and put that name on
+the activity's prototype step as `success_signal`. The AI moderator's next
+question is then told whether they completed it. It needs the `recorder.js`
+that `podojo usertests snippet` prints.
+
 ### AI interviews
 
 An AI interview is a self-serve voice conversation: an AI interviewer asks
