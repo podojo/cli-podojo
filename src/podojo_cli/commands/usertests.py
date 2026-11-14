@@ -58,7 +58,8 @@ EXAMPLE_YAML = """\
 # Required fields: usertest_id, title, prototype_url, steps
 # Optional fields: logo, welcome_text, promo_code, promo_code_info,
 #                  screening_questions, rejection_message, project_name,
-#                  live, collect_contact, max_responses, required_device
+#                  live, collect_contact, max_responses, required_device,
+#                  ai_moderator
 #
 # Each screening question (optional closed questions, answered on screen
 # before consent and recording; answers are stored with the session):
@@ -161,13 +162,24 @@ rejection_message: >
   Thank you for your time, you did not meet the research criteria for this
   study!
 
+# Optional: the AI moderator. A test asks all its questions one way:
+#   ai_moderator: true   an AI voice interviewer asks every question out loud and
+#                        follows up — question steps use variant "ai-question"
+#   ai_moderator: false  participants read every question and answer on their
+#                        own — question steps use variant "question"
+# Mixing the two variants in one test is rejected. Left out, it follows the
+# question steps.
+ai_moderator: true
+
 # Steps define what participants see and do
 # Each step requires: type ("screen" or "prototype") and title
-# Screen steps should have a variant: "question" (open-ended), "task" (action-based),
-# "instruction" (briefing screen shown before a prototype step — uses a "Continue" button),
-# or "ai-question" (an AI voice interviewer asks `text` and up to max_follow_ups follow-ups;
-# `text` is required, optional probe_for says what the follow-ups should dig into,
-# max_follow_ups defaults to 2)
+# Screen steps should have a variant: "task" (action-based), "instruction"
+# (briefing screen shown before a prototype step — uses a "Continue" button), and
+# for questions "ai-question" or "question", depending on ai_moderator:
+#   ai-question  the AI moderator asks `text` and up to max_follow_ups follow-ups;
+#                `text` is required, optional probe_for says what the follow-ups
+#                should dig into, max_follow_ups defaults to 2
+#   question     open-ended, shown as text (markdown)
 # Optional per step: text (markdown), and either:
 #   image:      a URL to an externally-hosted image, or
 #   image_file: a path to a local image (uploaded to Podojo storage on create/update;
@@ -177,11 +189,9 @@ rejection_message: >
 # param, like ?state=basic-active)
 steps:
   - type: screen
-    variant: question
+    variant: ai-question
     title: First Impressions
-    text: |
-      Look at this homepage screenshot.
-      What stands out to you first?
+    text: Looking at this homepage, what stands out to you first?
     image_file: ./screenshots/homepage.png
 
   - type: screen
@@ -213,11 +223,10 @@ steps:
       Describe where you would click.
 
   - type: screen
-    variant: question
+    variant: ai-question
     title: Overall Experience
-    text: |
-      On a scale of 1-5, how easy was the checkout process?
-      What would you improve?
+    text: How easy was the checkout for you overall?
+    probe_for: What they would improve; the step that slowed them down most
 """
 
 
@@ -288,6 +297,25 @@ def validate_usertest_data(data: dict) -> list[str]:
                             errors.append(
                                 f"Step {i}: '{field}' is only allowed on screen steps with variant 'ai-question'"
                             )
+
+    ai_moderator = data.get("ai_moderator")
+    if ai_moderator is not None and not isinstance(ai_moderator, bool):
+        errors.append("'ai_moderator' must be true or false")
+    if isinstance(steps, list):
+        variants = {
+            step.get("variant")
+            for step in steps
+            if isinstance(step, dict) and step.get("type") == "screen"
+        }
+        has_ai, has_regular = "ai-question" in variants, "question" in variants
+        if has_ai and has_regular:
+            errors.append(
+                "Steps mix 'question' and 'ai-question' — a test asks all its questions one way"
+            )
+        elif ai_moderator is True and has_regular:
+            errors.append("'ai_moderator' is true — question steps need variant 'ai-question'")
+        elif ai_moderator is False and has_ai:
+            errors.append("'ai_moderator' is false — question steps need variant 'question'")
 
     screening_questions = data.get("screening_questions")
     if screening_questions is not None:

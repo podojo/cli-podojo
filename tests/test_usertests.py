@@ -792,6 +792,46 @@ def test_validate_null_ai_question_fields_on_other_steps(runner, tmp_path):
     assert result.exit_code == 0
 
 
+AI_QUESTION_STEP = "  - type: screen\n    variant: ai-question\n    title: Pass\n    text: How was it?\n"
+QUESTION_STEP = "  - type: screen\n    variant: question\n    title: Home\n"
+TASK_STEP = "  - type: screen\n    variant: task\n    title: Find the return policy\n"
+
+
+def test_validate_rejects_mixed_question_variants(runner, tmp_path):
+    result = _validate_steps(runner, tmp_path, AI_QUESTION_STEP + QUESTION_STEP)
+
+    assert result.exit_code == 1
+    assert "Steps mix 'question' and 'ai-question'" in result.output
+
+
+def test_validate_ai_moderator_fits_the_question_steps(runner, tmp_path):
+    for steps, ai_moderator in (
+        (AI_QUESTION_STEP + TASK_STEP, "true"),
+        (QUESTION_STEP + TASK_STEP, "false"),
+        (TASK_STEP, "true"),
+    ):
+        result = _validate_steps(runner, tmp_path, steps + f"ai_moderator: {ai_moderator}\n")
+
+        assert result.exit_code == 0, result.output
+
+
+def test_validate_rejects_question_steps_that_do_not_fit_ai_moderator(runner, tmp_path):
+    on = _validate_steps(runner, tmp_path, QUESTION_STEP + "ai_moderator: true\n")
+    off = _validate_steps(runner, tmp_path, AI_QUESTION_STEP + "ai_moderator: false\n")
+
+    assert on.exit_code == 1
+    assert "question steps need variant 'ai-question'" in on.output
+    assert off.exit_code == 1
+    assert "question steps need variant 'question'" in off.output
+
+
+def test_validate_ai_moderator_must_be_bool(runner, tmp_path):
+    result = _validate_steps(runner, tmp_path, TASK_STEP + "ai_moderator: maybe\n")
+
+    assert result.exit_code == 1
+    assert "'ai_moderator' must be true or false" in result.output
+
+
 def test_example_template_validates(runner, tmp_path):
     example = runner.invoke(app, ["usertests", "example"])
     yaml_file = tmp_path / "example.yaml"
@@ -800,6 +840,7 @@ def test_example_template_validates(runner, tmp_path):
     result = runner.invoke(app, ["usertests", "validate", str(yaml_file)])
 
     assert "variant: ai-question" in example.output
+    assert "ai_moderator: true" in example.output
     assert result.exit_code == 0
 
 

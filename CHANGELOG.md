@@ -5,6 +5,19 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.33.0] - 2026-11-14
+
+### Added
+- `ai_moderator` in the user test YAML: `true` when an AI voice interviewer asks
+  the questions, `false` when participants answer on their own. Left out, it
+  follows the question steps. `usertests get` prints it.
+
+### Changed
+- A user test asks all its questions one way. `usertests validate` and the API
+  reject tests that mix `question` and `ai-question` steps, or whose question
+  steps don't fit `ai_moderator`. `usertests example` now shows an AI-moderated
+  test.
+
 ## [1.32.0] - 2026-11-04
 
 ### Added
