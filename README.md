@@ -113,7 +113,8 @@ or use up a session. Tablets count as mobile.
 A test asks all its questions one way. With `ai_moderator: true` an AI voice
 interviewer asks every question and follows up, and question steps use
 `variant: ai-question`; with `false` participants read the questions and answer
-on their own (`variant: question`). Mixing the two variants is rejected.
+on their own (`variant: question`). Mixing the two variants is rejected. The AI
+moderator also reads task and instruction steps aloud, word for word.
 
 ### AI interviews
 

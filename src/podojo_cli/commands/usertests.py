@@ -164,7 +164,9 @@ rejection_message: >
 
 # Optional: the AI moderator. A test asks all its questions one way:
 #   ai_moderator: true   an AI voice interviewer asks every question out loud and
-#                        follows up — question steps use variant "ai-question"
+#                        follows up — question steps use variant "ai-question".
+#                        It also reads task and instruction steps aloud, word
+#                        for word (markdown is not spoken)
 #   ai_moderator: false  participants read every question and answer on their
 #                        own — question steps use variant "question"
 # Mixing the two variants in one test is rejected. Left out, it follows the

@@ -32,7 +32,7 @@ podojo usertests validate usertest.yaml # validate without creating
 User test configs are YAML files. Run `podojo usertests example` for the full template.
 Required fields: `usertest_id`, `title`, `prototype_url`, `steps`. `logo` is optional —
 the test app falls back to the account's logo (group mapping in unmoderated-usertests).
-Each step needs `type` ("screen" or "prototype") and `title`. Screen steps should have `variant` ("question", "task", "instruction" or "ai-question" — instruction screens render a "Continue" button instead of "Done with Step", useful as a briefing before a prototype step; ai-question has an AI voice interviewer ask `text` plus follow-ups, with optional `probe_for` and `max_follow_ups`, default 2). A test asks all its questions one way: `ai_moderator: true` goes with "ai-question" steps, `false` with "question" steps, and mixing the two is rejected (left out, `ai_moderator` follows the question steps).
+Each step needs `type` ("screen" or "prototype") and `title`. Screen steps should have `variant` ("question", "task", "instruction" or "ai-question" — instruction screens render a "Continue" button instead of "Done with Step", useful as a briefing before a prototype step; ai-question has an AI voice interviewer ask `text` plus follow-ups, with optional `probe_for` and `max_follow_ups`, default 2). A test asks all its questions one way: `ai_moderator: true` goes with "ai-question" steps, `false` with "question" steps, and mixing the two is rejected (left out, `ai_moderator` follows the question steps). With `ai_moderator` the test app also reads task and instruction steps aloud.
 
 ## Synthetic User Tests (experimental)
 

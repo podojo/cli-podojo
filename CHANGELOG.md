@@ -5,6 +5,12 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.33.1] - 2026-11-14
+
+### Changed
+- `usertests example` and the README say that the AI moderator also reads task
+  and instruction steps aloud.
+
 ## [1.33.0] - 2026-11-14
 
 ### Added
