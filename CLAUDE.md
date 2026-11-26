@@ -61,6 +61,17 @@ plus the path to a fresh full-page screenshot. The agent reads the screenshot an
 decides the next action. State lives in `~/.podojo/synth/`; v1 supports one session
 at a time. No LLM is bundled with the CLI — the calling agent provides the reasoning.
 
+## Authentication
+
+`podojo auth login` logs in through the browser (OAuth authorization code flow
+with PKCE, `src/podojo_cli/oauth.py`); `--key` or `PODOJO_API_KEY` uses an API
+key instead and wins over a browser login. The CLI asks the API where to log in
+(`GET /api/v1/auth/config`: Auth0 domain, client ID, audience), so it holds no
+Auth0 settings of its own. Auth0 redirects to `http://127.0.0.1:<port>/callback`
+on one of `CALLBACK_PORTS`, which must match the Allowed Callback URLs of the
+"Podojo CLI" application in Auth0. The keyring keeps the refresh token
+(`session`) and the current access token (`access_token`).
+
 ## Configuration
 
 Set via env vars or `~/.podojo.toml`:

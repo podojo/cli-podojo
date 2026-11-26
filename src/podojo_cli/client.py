@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx
 
+from . import oauth
 from .config import load_config
 
 
@@ -13,7 +14,10 @@ class PodojoClient:
         self.api_key = config["api_key"]
 
     def _headers(self) -> dict:
-        return {"Authorization": f"Bearer {self.api_key}"}
+        token = self.api_key or oauth.access_token()
+        if not token:
+            raise oauth.LoginError("Not logged in. Run `podojo auth login`.")
+        return {"Authorization": f"Bearer {token}"}
 
     def list_projects(self, skip: int = 0, limit: int = 50) -> list:
         r = httpx.get(

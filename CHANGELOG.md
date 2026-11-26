@@ -5,6 +5,21 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.35.0] - 2026-11-26
+
+### Added
+- `podojo auth login` logs in with your Podojo account through the browser, so
+  you no longer need an API key. The login is kept in the system keychain and
+  renewed on its own; `podojo auth logout` removes it.
+- Commands say "Not logged in" when there is neither a login nor an API key,
+  instead of failing with a 401.
+
+### Changed
+- `podojo auth login` without `--key` no longer prompts for an API key. API keys
+  keep working with `podojo auth login --key XXX` or `PODOJO_API_KEY`, and win
+  over a browser login. Use them where the CLI and the browser are not on the
+  same machine (CI, remote shells, sandboxes).
+
 ## [1.34.0] - 2026-11-14
 
 ### Added

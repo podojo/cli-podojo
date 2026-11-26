@@ -26,18 +26,28 @@ Requires Python 3.11+. Some commands need extra tooling:
 
 ## Authentication
 
-Log in once with your Podojo API key — it's stored in your system keychain:
+Log in once with your Podojo account — the CLI opens your browser and keeps the
+login in your system keychain:
 
 ```bash
-podojo auth login            # prompts for the key
-podojo auth login --key XXX  # or pass it directly
-podojo auth logout           # remove the stored key
+podojo auth login            # log in through the browser
+podojo auth logout           # remove the stored login
 ```
 
-Configuration is read from, in order of precedence:
+The browser sends the login back to the CLI on `127.0.0.1` (port 8914, 8915 or
+8916), so the CLI and the browser have to run on the same machine. Where they
+don't — CI, a remote shell, a sandbox — use an API key instead:
 
-1. Environment variables — `PODOJO_API_KEY`, `PODOJO_BASE_URL`
-2. `~/.podojo.toml`
+```bash
+podojo auth login --key XXX  # store an API key in the keychain
+export PODOJO_API_KEY=XXX    # or set it for the session
+```
+
+An API key always wins over a browser login. Configuration is read from, in
+order of precedence:
+
+1. `~/.podojo.toml`
+2. Environment variables — `PODOJO_API_KEY`, `PODOJO_BASE_URL`
 3. The system keyring (set by `podojo auth login`)
 
 ## Usage

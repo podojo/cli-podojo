@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -32,11 +33,24 @@ def save_config(api_key: str):
     keyring.set_password(KEYRING_SERVICE, KEYRING_USERNAME, api_key)
 
 
-def clear_api_key():
+def load_secret(name: str) -> dict | None:
+    value = keyring.get_password(KEYRING_SERVICE, name)
+    return json.loads(value) if value else None
+
+
+def save_secret(name: str, value: dict):
+    keyring.set_password(KEYRING_SERVICE, name, json.dumps(value))
+
+
+def clear_secret(name: str):
     try:
-        keyring.delete_password(KEYRING_SERVICE, KEYRING_USERNAME)
+        keyring.delete_password(KEYRING_SERVICE, name)
     except keyring.errors.PasswordDeleteError:
         pass
+
+
+def clear_api_key():
+    clear_secret(KEYRING_USERNAME)
     if not CONFIG_PATH.exists():
         return
     config = tomllib.loads(CONFIG_PATH.read_text(encoding="utf-8"))
