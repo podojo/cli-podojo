@@ -53,7 +53,10 @@ def _login_with_browser():
     tokens = oauth.login(auth_config, show_url=show_url)
     status = _api_status(tokens["access_token"])
     if status == 403:
-        console.print("[red]Error:[/red] Your account has no Podojo workspace assigned yet.")
+        console.print(
+            "[red]Error:[/red] Your account has no Podojo workspace yet. If you just signed up, "
+            "confirm your email address with the link we sent you, then log in again."
+        )
         raise typer.Exit(1)
     if status != 200:
         console.print("[red]Error:[/red] Logged in, but the Podojo API did not accept the login.")

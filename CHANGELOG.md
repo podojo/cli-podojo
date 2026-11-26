@@ -5,6 +5,13 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.35.1] - 2026-11-26
+
+### Changed
+- When `podojo auth login` finds no workspace for the account, it now says to
+  confirm the email address first. New accounts get their workspace only after
+  the email is confirmed.
+
 ## [1.35.0] - 2026-11-26
 
 ### Added

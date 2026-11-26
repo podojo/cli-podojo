@@ -155,6 +155,7 @@ def test_browser_login_without_workspace(runner, httpx_mock, mock_keyring, brows
 
     assert result.exit_code != 0
     assert "no Podojo workspace" in result.output
+    assert "confirm your email" in " ".join(result.output.split())
     assert stored(mock_keyring, oauth.KEYRING_SESSION) is None
 
 
