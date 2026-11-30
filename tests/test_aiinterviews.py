@@ -907,6 +907,61 @@ def test_validate_screening_option_qualifies_must_be_bool(runner, tmp_path):
     assert "'qualifies' must be true or false" in result.output
 
 
+def test_validate_accepts_one_free_text_option(runner, tmp_path):
+    yaml_file = tmp_path / "interview.yaml"
+    yaml_file.write_text(
+        VALID_AI_INTERVIEW_YAML
+        + "screening_questions:\n"
+        + "  - text: Q\n"
+        + "    options:\n"
+        + "      - text: A\n"
+        + "      - text: Other\n"
+        + "        free_text: true\n"
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "validate", str(yaml_file)])
+
+    assert result.exit_code == 0
+
+
+def test_validate_rejects_two_free_text_options(runner, tmp_path):
+    yaml_file = tmp_path / "interview.yaml"
+    yaml_file.write_text(
+        VALID_AI_INTERVIEW_YAML
+        + "screening_questions:\n"
+        + "  - text: Q\n"
+        + "    options:\n"
+        + "      - text: A\n"
+        + "      - text: Other\n"
+        + "        free_text: true\n"
+        + "      - text: Something else\n"
+        + "        free_text: true\n"
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "validate", str(yaml_file)])
+
+    assert result.exit_code == 1
+    assert "only one option can have 'free_text: true'" in result.output
+
+
+def test_validate_screening_option_free_text_must_be_bool(runner, tmp_path):
+    yaml_file = tmp_path / "interview.yaml"
+    yaml_file.write_text(
+        VALID_AI_INTERVIEW_YAML
+        + "screening_questions:\n"
+        + "  - text: Q\n"
+        + "    options:\n"
+        + "      - text: A\n"
+        + "      - text: Other\n"
+        + "        free_text: yep\n"
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "validate", str(yaml_file)])
+
+    assert result.exit_code == 1
+    assert "'free_text' must be true or false" in result.output
+
+
 def test_example(runner):
     result = runner.invoke(app, ["aiinterviews", "example"])
 

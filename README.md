@@ -161,7 +161,9 @@ pick a qualifying option see the study's `rejection_message` and never reach
 the voice interview. A question can carry a `show_if` condition to appear only
 when an earlier question was answered with specific options. Each closed
 question can also carry a `subtitle` — optional secondary text shown under the
-question on the participant's screen. See
+question on the participant's screen. One option per question can set
+`free_text: true` to act as an "Other" option: participants who pick it type
+their own answer, which is recorded with the session. See
 `podojo aiinterviews example` for the exact shape.
 
 ### Synthetic participants

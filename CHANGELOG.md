@@ -5,6 +5,15 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.36.0] - 2026-11-30
+
+### Added
+- AI interview screening questions can have an "Other" option with a text
+  field: set `free_text: true` on one option per question. Participants who
+  pick it type their own answer, which is recorded with the session.
+  `podojo aiinterviews validate` checks the flag and
+  `podojo aiinterviews example` shows it.
+
 ## [1.35.1] - 2026-11-26
 
 ### Changed

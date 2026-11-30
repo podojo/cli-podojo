@@ -69,7 +69,10 @@ EXAMPLE_YAML = """\
 #                   into screening_questions and that question's options
 #   options         (required, at least 2) each with `text`; `qualifies: true`
 #                   marks the accepted answers of a screener question and is
-#                   ignored on plain closed questions
+#                   ignored on plain closed questions. One option per question
+#                   may set `free_text: true` (an "Other" option): participants
+#                   who pick it type their own answer, which is recorded with
+#                   the session
 
 interview_id: checkout-experience-v1
 title: Checkout Experience Research
@@ -151,6 +154,8 @@ screening_questions:
       - text: Forced account creation
       - text: Missing payment options
       - text: Delivery time
+      - text: Other
+        free_text: true
 
 # Optional: shown to participants whose screener answers don't qualify
 rejection_message: >
@@ -314,6 +319,7 @@ def validate_ai_interview_data(data: dict) -> list[str]:
                             f"{len(options)} options"
                         )
                 qualifying = 0
+                free_text_options = 0
                 for j, option in enumerate(options, 1):
                     if not isinstance(option, dict) or "text" not in option:
                         errors.append(
@@ -327,6 +333,17 @@ def validate_ai_interview_data(data: dict) -> list[str]:
                         )
                     elif qualifies:
                         qualifying += 1
+                    free_text = option.get("free_text", False)
+                    if not isinstance(free_text, bool):
+                        errors.append(
+                            f"Screening question {i}, option {j}: 'free_text' must be true or false"
+                        )
+                    elif free_text:
+                        free_text_options += 1
+                if free_text_options > 1:
+                    errors.append(
+                        f"Screening question {i}: only one option can have 'free_text: true'"
+                    )
                 if screener and qualifying == 0:
                     errors.append(
                         f"Screening question {i}: needs at least one option with 'qualifies: true'"
