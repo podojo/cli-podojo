@@ -748,6 +748,84 @@ def test_validate_show_if_needs_at_least_one_option(runner, tmp_path):
     assert "'show_if.options' must list at least" in result.output
 
 
+CONDITIONAL_QUESTION_YAML = """\
+interview_id: test-interview-1
+title: Test AI Interview
+screening_questions:
+  - text: How often do you shop online?
+    options:
+      - text: Rarely
+      - text: Monthly
+      - text: Weekly
+questions:
+  - text: Walk me through your last purchase.
+  - text: Which store is easiest to check out with?
+    show_if:
+      question: 0
+      options: {options}
+"""
+
+
+def _validate_conditional(runner, tmp_path, yaml_text):
+    yaml_file = tmp_path / "interview.yaml"
+    yaml_file.write_text(yaml_text)
+    return runner.invoke(app, ["aiinterviews", "validate", str(yaml_file)])
+
+
+def test_validate_accepts_show_if_on_a_question(runner, tmp_path):
+    result = _validate_conditional(
+        runner, tmp_path, CONDITIONAL_QUESTION_YAML.format(options="[1, 2]")
+    )
+
+    assert result.exit_code == 0
+
+
+def test_validate_question_show_if_option_out_of_range(runner, tmp_path):
+    result = _validate_conditional(
+        runner, tmp_path, CONDITIONAL_QUESTION_YAML.format(options="[3]")
+    )
+
+    assert result.exit_code == 1
+    assert "Question 2: 'show_if.options' index 3 is out of range" in result.output
+
+
+def test_validate_question_show_if_needs_an_existing_screening_question(runner, tmp_path):
+    result = _validate_conditional(
+        runner,
+        tmp_path,
+        CONDITIONAL_QUESTION_YAML.format(options="[0]").replace("question: 0", "question: 1"),
+    )
+
+    assert result.exit_code == 1
+    assert "Question 2: 'show_if.question' must be the 0-based index of a screening" in result.output
+
+
+def test_validate_question_show_if_without_screening_questions(runner, tmp_path):
+    result = _validate_conditional(
+        runner,
+        tmp_path,
+        VALID_AI_INTERVIEW_YAML + "    show_if:\n      question: 0\n      options: [0]\n",
+    )
+
+    assert result.exit_code == 1
+    assert "Question 2: 'show_if.question' must be the 0-based index of a screening" in result.output
+
+
+def test_validate_needs_one_question_without_show_if(runner, tmp_path):
+    result = _validate_conditional(
+        runner,
+        tmp_path,
+        CONDITIONAL_QUESTION_YAML.format(options="[1]").replace(
+            "  - text: Walk me through your last purchase.\n",
+            "  - text: Walk me through your last purchase.\n"
+            "    show_if:\n      question: 0\n      options: [0]\n",
+        ),
+    )
+
+    assert result.exit_code == 1
+    assert "At least one question must have no 'show_if'" in result.output
+
+
 def test_validate_screening_multi_select_must_be_bool(runner, tmp_path):
     yaml_file = tmp_path / "interview.yaml"
     yaml_file.write_text(

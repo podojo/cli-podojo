@@ -5,6 +5,15 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.37.0] - 2026-12-01
+
+### Added
+- AI interview questions can be conditional: set `show_if` on a question to have
+  the interviewer ask it only of participants who answered a screening question
+  with one of the given options, e.g. `show_if: {question: 0, options: [1, 2]}`.
+  At least one question must have no `show_if`. `podojo aiinterviews validate`
+  checks the condition and `podojo aiinterviews example` shows it.
+
 ## [1.36.0] - 2026-11-30
 
 ### Added

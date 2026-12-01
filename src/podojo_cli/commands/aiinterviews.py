@@ -49,6 +49,12 @@ EXAMPLE_YAML = """\
 #     image_file: a path to a local image (uploaded to Podojo storage on
 #                 create/update; relative paths resolve against this YAML
 #                 file's location)
+#   show_if         (optional) ask this question only of participants who
+#                   answered a screening question with one of the given
+#                   options, e.g. `show_if: {question: 0, options: [1, 2]}` —
+#                   0-based indices into screening_questions and that
+#                   question's options. Everyone else never hears it. At least
+#                   one question must have no show_if.
 #
 # Each screening question (optional closed questions, answered on screen
 # before the voice interview starts; answers are recorded with the session):
@@ -187,7 +193,44 @@ questions:
       before entering your details?
     max_follow_ups: 1
     image_file: ./screenshots/checkout-page.png
+
+  # Asked only of participants who shop online at least once a month
+  # (screening question 0, options 2 and 3)
+  - section: Shopping Habits
+    text: >
+      You shop online regularly. Which store do you find easiest to check
+      out with, and what makes it easy?
+    max_follow_ups: 2
+    show_if:
+      question: 0
+      options: [2, 3]
 """
+
+
+def _show_if_errors(label: str, show_if, screening_questions, allowed: int, target: str) -> list[str]:
+    """Errors for one show_if. It may point at the first `allowed` screening
+    questions; `target` names those in the message."""
+    if not isinstance(show_if, dict):
+        return [f"{label}: 'show_if' must be a mapping with 'question' and 'options'"]
+    errors = []
+    ref = show_if.get("question")
+    if isinstance(ref, bool) or not isinstance(ref, int) or not 0 <= ref < allowed:
+        errors.append(f"{label}: 'show_if.question' must be the 0-based index of {target}")
+        ref = None
+    ref_options = show_if.get("options")
+    if not isinstance(ref_options, list) or len(ref_options) == 0:
+        errors.append(f"{label}: 'show_if.options' must list at least one option index")
+    elif ref is not None:
+        trigger = screening_questions[ref]
+        trigger_options = trigger.get("options") if isinstance(trigger, dict) else None
+        limit = len(trigger_options) if isinstance(trigger_options, list) else 0
+        for index in ref_options:
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < limit:
+                errors.append(
+                    f"{label}: 'show_if.options' index {index} is out of range for "
+                    f"screening question {ref + 1}"
+                )
+    return errors
 
 
 def validate_ai_interview_data(data: dict) -> list[str]:
@@ -207,6 +250,9 @@ def validate_ai_interview_data(data: dict) -> list[str]:
     if follow_up_style is not None and follow_up_style not in ("guide", "participant"):
         errors.append("'follow_up_style' must be 'guide' or 'participant'")
 
+    screening_questions = data.get("screening_questions")
+    closed_questions = screening_questions if isinstance(screening_questions, list) else []
+
     questions = data.get("questions")
     if questions is not None:
         if not isinstance(questions, list):
@@ -214,6 +260,11 @@ def validate_ai_interview_data(data: dict) -> list[str]:
         elif len(questions) == 0:
             errors.append("'questions' must contain at least one question")
         else:
+            if all(isinstance(q, dict) and q.get("show_if") is not None for q in questions):
+                errors.append(
+                    "At least one question must have no 'show_if', so every participant "
+                    "is asked something"
+                )
             for i, question in enumerate(questions, 1):
                 if not isinstance(question, dict):
                     errors.append(f"Question {i}: must be a mapping with 'text'")
@@ -230,8 +281,17 @@ def validate_ai_interview_data(data: dict) -> list[str]:
                     errors.append(
                         f"Question {i}: 'max_follow_ups' must be an integer >= 0, got '{max_follow_ups}'"
                     )
+                if question.get("show_if") is not None:
+                    errors.extend(
+                        _show_if_errors(
+                            f"Question {i}",
+                            question["show_if"],
+                            closed_questions,
+                            len(closed_questions),
+                            "a screening question",
+                        )
+                    )
 
-    screening_questions = data.get("screening_questions")
     if screening_questions is not None:
         if not isinstance(screening_questions, list):
             errors.append("'screening_questions' must be a list")
@@ -256,43 +316,16 @@ def validate_ai_interview_data(data: dict) -> list[str]:
                 if not isinstance(screener, bool):
                     errors.append(f"Screening question {i}: 'screener' must be true or false")
                     screener = False
-                show_if = question.get("show_if")
-                if show_if is not None:
-                    if not isinstance(show_if, dict):
-                        errors.append(
-                            f"Screening question {i}: 'show_if' must be a mapping with "
-                            "'question' and 'options'"
+                if question.get("show_if") is not None:
+                    errors.extend(
+                        _show_if_errors(
+                            f"Screening question {i}",
+                            question["show_if"],
+                            screening_questions,
+                            i - 1,
+                            "an earlier screening question",
                         )
-                    else:
-                        ref = show_if.get("question")
-                        if isinstance(ref, bool) or not isinstance(ref, int) or not 0 <= ref < i - 1:
-                            errors.append(
-                                f"Screening question {i}: 'show_if.question' must be the 0-based "
-                                "index of an earlier screening question"
-                            )
-                            ref = None
-                        ref_options = show_if.get("options")
-                        if not isinstance(ref_options, list) or len(ref_options) == 0:
-                            errors.append(
-                                f"Screening question {i}: 'show_if.options' must list at least "
-                                "one option index"
-                            )
-                        elif ref is not None:
-                            trigger = screening_questions[ref]
-                            trigger_options = (
-                                trigger.get("options") if isinstance(trigger, dict) else None
-                            )
-                            limit = len(trigger_options) if isinstance(trigger_options, list) else 0
-                            for index in ref_options:
-                                if (
-                                    isinstance(index, bool)
-                                    or not isinstance(index, int)
-                                    or not 0 <= index < limit
-                                ):
-                                    errors.append(
-                                        f"Screening question {i}: 'show_if.options' index "
-                                        f"{index} is out of range for screening question {ref + 1}"
-                                    )
+                    )
                 options = question.get("options")
                 if not isinstance(options, list) or len(options) < 2:
                     errors.append(f"Screening question {i}: 'options' must list at least 2 options")

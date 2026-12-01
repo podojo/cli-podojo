@@ -163,7 +163,9 @@ when an earlier question was answered with specific options. Each closed
 question can also carry a `subtitle` — optional secondary text shown under the
 question on the participant's screen. One option per question can set
 `free_text: true` to act as an "Other" option: participants who pick it type
-their own answer, which is recorded with the session. See
+their own answer, which is recorded with the session. An interview question
+can carry a `show_if` as well: the interviewer then asks it only of participants
+who answered a closed question with one of the given options. See
 `podojo aiinterviews example` for the exact shape.
 
 ### Synthetic participants
