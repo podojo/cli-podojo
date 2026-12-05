@@ -120,7 +120,7 @@ EXAMPLE_YAML = """\
 # Podojo Unmoderated User Test Configuration
 #
 # Required fields: usertest_id, title, prototype_url, steps
-# Optional fields: logo, welcome_text, promo_code, promo_code_info,
+# Optional fields: language, logo, welcome_text, promo_code, promo_code_info,
 #                  screening_questions, rejection_message, project_name,
 #                  live, collect_contact, max_responses, required_device,
 #                  ai_moderator
@@ -147,6 +147,15 @@ EXAMPLE_YAML = """\
 usertest_id: checkout-usability-v1
 title: Checkout Flow Usability Test
 prototype_url: https://figma.com/proto/abc123
+
+# Optional: the language you write this test in, "en" or "de". The test app
+# shows its own buttons and notices in it, the AI moderator speaks it and the
+# transcript is made in it. Your texts are used as written: nothing is
+# translated (unlike AI interviews). On a German test the buttons are called
+# "Weiter" and "Schritt abschließen"; use these names when a card mentions a
+# button. Left out, the test runs in English and the transcript's language is
+# detected.
+# language: de
 
 # Optional: logo URL shown to participants. Defaults to your account's logo --
 # only set this to override it for a single test.
@@ -319,6 +328,10 @@ def validate_usertest_data(data: dict) -> list[str]:
     required_device = data.get("required_device")
     if required_device is not None and required_device not in ("mobile", "desktop"):
         errors.append("'required_device' must be 'mobile' or 'desktop'")
+
+    language = data.get("language")
+    if language is not None and language not in ("en", "de"):
+        errors.append("'language' must be 'en' or 'de'")
 
     steps = data.get("steps")
     if steps is not None:

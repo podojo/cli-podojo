@@ -1,5 +1,6 @@
 import json
 
+import pytest
 import yaml
 
 from podojo_cli.main import app
@@ -506,6 +507,36 @@ def test_validate_required_device_rejects_other_values(runner, tmp_path):
 
     assert result.exit_code == 1
     assert "'required_device' must be 'mobile' or 'desktop'" in result.output
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_validate_language(runner, tmp_path, language):
+    yaml_file = tmp_path / "usertest.yaml"
+    yaml_file.write_text(VALID_USERTEST_YAML + f"language: {language}\n")
+
+    result = runner.invoke(app, ["usertests", "validate", str(yaml_file)])
+
+    assert result.exit_code == 0
+
+
+def test_validate_language_rejects_other_values(runner, tmp_path):
+    yaml_file = tmp_path / "usertest.yaml"
+    yaml_file.write_text(VALID_USERTEST_YAML + "language: fr\n")
+
+    result = runner.invoke(app, ["usertests", "validate", str(yaml_file)])
+
+    assert result.exit_code == 1
+    assert "'language' must be 'en' or 'de'" in result.output
+
+
+def test_validate_accepts_a_test_without_a_language(runner, tmp_path):
+    # `usertests get` prints language: null for tests saved without one.
+    yaml_file = tmp_path / "usertest.yaml"
+    yaml_file.write_text(VALID_USERTEST_YAML + "language: null\n")
+
+    result = runner.invoke(app, ["usertests", "validate", str(yaml_file)])
+
+    assert result.exit_code == 0
 
 
 SCREENING_YAML = VALID_USERTEST_YAML + """\

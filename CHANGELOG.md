@@ -5,6 +5,17 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.38.0] - 2026-12-05
+
+### Added
+- User tests can be written in German: set `language: de` (or `en`) in the
+  YAML. The test app then shows its own buttons and notices in that language,
+  the AI moderator speaks it and the transcript is made in it. Your texts are
+  used as written, nothing is translated. Tests without `language` run in
+  English and their transcripts detect the language, as before.
+  `podojo usertests validate` checks the value and `podojo usertests example`
+  shows it.
+
 ## [1.37.0] - 2026-12-01
 
 ### Added

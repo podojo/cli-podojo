@@ -120,6 +120,12 @@ to one kind of device. Participants who open the link on the other kind are
 asked to switch over before the welcome screen, so they never start a screener
 or use up a session. Tablets count as mobile.
 
+Set `language: de` to write a test in German (`en` for English). The test app
+shows its own buttons and notices in that language, the AI moderator speaks it
+and the transcript is made in it. Your texts are used as written; nothing is
+translated. Without `language` a test runs in English and its transcripts
+detect the language.
+
 A test asks all its questions one way. With `ai_moderator: true` an AI voice
 interviewer asks every question and follows up, and question steps use
 `variant: ai-question`; with `false` participants read the questions and answer
