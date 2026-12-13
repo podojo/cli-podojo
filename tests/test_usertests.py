@@ -1167,3 +1167,199 @@ def test_status_not_found(runner, httpx_mock):
 
     assert result.exit_code == 1
     assert "User test 'nope' not found" in result.output
+
+
+# --- native-app tests -----------------------------------------------------------------------
+
+NATIVE_USERTEST_YAML = """\
+usertest_id: rides-native
+title: Booking a ride
+recording_mode: native-app
+steps:
+  - type: screen
+    variant: instruction
+    title: Welcome
+  - type: screen
+    variant: task
+    title: Plan a ride
+  - type: screen
+    variant: question
+    title: Your impression
+"""
+
+RECORDER_STORE_URLS = {
+    "ios": "https://apps.apple.com/app/user-test-recorder/id6844508186",
+    "android": "https://play.google.com/store/apps/details?id=com.podojo.recorder",
+}
+
+NATIVE_GET_RESPONSE = {
+    **GET_RESPONSE,
+    "usertest_id": "rides-native",
+    "recording_mode": "native-app",
+    "prototype_url": "",
+    "join_code": "K7P42Q",
+    "target_app": {
+        "name": "Bolt",
+        "ios": {"open_url": "bolt://", "store_url": None},
+        "android": {"package": "ee.mtakso.client", "store_url": None},
+    },
+    "recorder_store_urls": RECORDER_STORE_URLS,
+}
+
+
+def _validate(runner, tmp_path, text):
+    yaml_file = tmp_path / "usertest.yaml"
+    yaml_file.write_text(text)
+    return runner.invoke(app, ["usertests", "validate", str(yaml_file)])
+
+
+def test_validate_native_test_needs_no_prototype(runner, tmp_path):
+    result = _validate(runner, tmp_path, NATIVE_USERTEST_YAML)
+
+    assert result.exit_code == 0, result.output
+
+
+def test_native_example_validates(runner, tmp_path):
+    result = runner.invoke(app, ["usertests", "example", "--native"])
+    assert result.exit_code == 0
+    assert "recording_mode: native-app" in result.output
+    assert "prototype_url:" not in result.output
+
+    assert _validate(runner, tmp_path, result.output).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    "extra, message",
+    [
+        ("prototype_url: https://example.com/proto", "no 'prototype_url'"),
+        ("language: de", "English only"),
+        ("required_device: mobile", "'required_device' is not for native-app tests"),
+        ("ai_moderator: true", "no AI moderator"),
+        ("target_app: Uber", "'target_app' must be a mapping"),
+        (
+            "target_app: {name: Uber, ios: {store_url: 'https://apps.apple.com/app/id1'},"
+            " android: {package: com.ubercab}}",
+            "ios: open_url",
+        ),
+        ("target_app: {name: Uber, ios: {open_url: 'uber://'}}", "android: package"),
+        (
+            "target_app: {ios: {open_url: 'uber://'}, android: {package: com.ubercab}}",
+            "needs a 'name'",
+        ),
+    ],
+)
+def test_validate_native_test_rejects_what_the_recorder_cannot_run(runner, tmp_path, extra, message):
+    result = _validate(runner, tmp_path, f"{NATIVE_USERTEST_YAML}{extra}\n")
+
+    assert result.exit_code == 1
+    assert message in " ".join(result.output.split())
+
+
+def test_validate_native_test_takes_another_target_app(runner, tmp_path):
+    target_app = "target_app: {name: Uber, ios: {open_url: 'uber://'}, android: {package: com.ubercab}}"
+    result = _validate(runner, tmp_path, f"{NATIVE_USERTEST_YAML}{target_app}\n")
+
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "{type: prototype, title: Explore}",
+        "{type: screen, variant: ai-question, title: Why, text: Why did you stop}",
+        "{type: screen, title: No variant}",
+    ],
+)
+def test_validate_native_test_only_has_cards(runner, tmp_path, step):
+    result = _validate(runner, tmp_path, f"{NATIVE_USERTEST_YAML}  - {step}\n")
+
+    assert result.exit_code == 1
+    assert "Step 4: a native-app test only has screen steps" in " ".join(result.output.split())
+
+
+def test_validate_browser_test_takes_no_target_app(runner, tmp_path):
+    result = _validate(runner, tmp_path, f"{VALID_USERTEST_YAML}target_app: {{name: Uber}}\n")
+
+    assert result.exit_code == 1
+    assert "only for tests with 'recording_mode: native-app'" in " ".join(result.output.split())
+
+
+def test_validate_rejects_an_unknown_recording_mode(runner, tmp_path):
+    result = _validate(runner, tmp_path, f"{VALID_USERTEST_YAML}recording_mode: phone\n")
+
+    assert result.exit_code == 1
+    assert "'recording_mode' must be 'browser' or 'native-app'" in result.output
+
+
+def test_create_native_test_prints_how_to_join(runner, httpx_mock, tmp_path):
+    yaml_file = tmp_path / "usertest.yaml"
+    yaml_file.write_text(NATIVE_USERTEST_YAML)
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/usertests",
+        method="POST",
+        json={
+            "usertest_id": "rides-native",
+            "id": "abc123",
+            "group": "test-group",
+            "join_code": "K7P42Q",
+            "recorder_store_urls": RECORDER_STORE_URLS,
+        },
+    )
+
+    result = runner.invoke(app, ["usertests", "create", "-f", str(yaml_file)])
+
+    assert result.exit_code == 0
+    sent = json.loads(httpx_mock.get_request().content)
+    assert sent["recording_mode"] == "native-app"
+    assert "prototype_url" not in sent
+    assert "Join code: K7P42Q" in result.output
+    assert RECORDER_STORE_URLS["ios"] in result.output
+    assert RECORDER_STORE_URLS["android"] in "".join(result.output.split())
+    assert "https://usertests.podojo.com/preview/test-group/rides-native" in result.output
+    assert "?test=rides-native" not in result.output
+    assert "podojo usertests snippet" not in result.output
+
+
+def test_get_native_test(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/usertests/rides-native", json=NATIVE_GET_RESPONSE
+    )
+
+    result = runner.invoke(app, ["usertests", "get", "rides-native"])
+
+    assert result.exit_code == 0
+    data = yaml.safe_load(result.stdout)
+    assert data["recording_mode"] == "native-app"
+    assert data["target_app"]["android"]["package"] == "ee.mtakso.client"
+    # Server-managed: shown, but not part of the editable file.
+    assert "join_code" not in data and "recorder_store_urls" not in data
+    assert "Join code: K7P42Q" in result.stderr
+    assert RECORDER_STORE_URLS["ios"] in result.stderr
+    assert "preview/test-group/rides-native" in result.stderr
+    assert "?test=rides-native" not in result.stderr
+
+
+def test_get_browser_test_does_not_mention_the_mode(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/usertests/ut-1",
+        json={**GET_RESPONSE, "recording_mode": "browser"},
+    )
+
+    result = runner.invoke(app, ["usertests", "get", "ut-1"])
+
+    assert "recording_mode" not in result.stdout
+    assert "Join code" not in result.stderr
+
+
+def test_status_of_a_native_test_shows_the_join_code(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/usertests/rides-native",
+        json={**NATIVE_GET_RESPONSE, "live": True},
+        is_reusable=True,
+    )
+
+    result = runner.invoke(app, ["usertests", "status", "rides-native"])
+    assert "Join code: K7P42Q" in result.output
+
+    result = runner.invoke(app, ["usertests", "status", "rides-native", "--json"])
+    assert json.loads(result.output)["join_code"] == "K7P42Q"

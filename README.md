@@ -96,7 +96,7 @@ sessions transcribed before subtitles were available; both are listed at the end
 ### Unmoderated user tests
 
 ```bash
-podojo usertests example > my-test.yaml   # print a template to start from
+podojo usertests example > my-test.yaml   # print a template to start from (--native: a test of a live app)
 podojo usertests validate my-test.yaml    # check it without creating
 podojo usertests create -f my-test.yaml
 podojo usertests list
@@ -138,6 +138,26 @@ they have to click with `data-podojo-on-click="<name>"`, and put that name on
 the activity's prototype step as `success_signal`. The AI moderator's next
 question is then told whether they completed it. It needs the `recorder.js`
 that `podojo usertests snippet` prints.
+
+A test can also be of a live app on the participant's phone, instead of a
+prototype in the browser: set `recording_mode: native-app`
+(`podojo usertests example --native` prints a template). Testers install the
+User Test Recorder app on their iPhone or Android phone and enter the test's
+join code. The app records the screen and the microphone while they use the
+real app, and shows your steps as cards in between. `create`, `get` and
+`status` show the join code, and `create` and `get` the recorder's store
+links; you write the invite yourself.
+
+- The app under test is the Bolt app unless the YAML gives its own
+  `target_app` (a name, the link that opens it on an iPhone, its Android
+  package name).
+- Steps are `instruction`, `task` and `question` screens. There is no
+  prototype, no AI moderator and no `required_device`, and the test is English
+  only.
+- A task in another app than the app under test is an `instruction` step: it
+  has no button for that app, so its text tells the tester to switch to it and
+  to come back when done.
+- The mode can't be changed once the test exists.
 
 ### AI interviews
 

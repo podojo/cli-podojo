@@ -16,8 +16,12 @@ console = Console()
 err_console = Console(stderr=True, soft_wrap=True)
 
 REQUIRED_FIELDS = ["usertest_id", "title", "prototype_url", "steps"]
+RECORDING_MODES = ("browser", "native-app")
 VALID_STEP_TYPES = {"screen", "prototype"}
 VALID_STEP_VARIANTS = {"question", "task", "instruction", "ai-question"}
+NATIVE_STEP_VARIANTS = ("instruction", "task", "question")
+URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+ANDROID_PACKAGE = re.compile(r"^[A-Za-z]\w*(\.[A-Za-z]\w*)+$")
 REQUIRED_STEP_FIELDS = ["type", "title"]
 SIGNAL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
@@ -118,6 +122,9 @@ Copy both exactly – any change stops the recording.
 
 EXAMPLE_YAML = """\
 # Podojo Unmoderated User Test Configuration
+#
+# This is a test of a prototype in the browser. For a test of a live app on
+# the participant's phone, see `podojo usertests example --native`.
 #
 # Required fields: usertest_id, title, prototype_url, steps
 # Optional fields: language, logo, welcome_text, promo_code, promo_code_info,
@@ -312,12 +319,151 @@ steps:
 """
 
 
+EXAMPLE_NATIVE_YAML = """\
+# Podojo Unmoderated User Test Configuration: a test of a live app
+#
+# Testers install the User Test Recorder app on their phone (iPhone or
+# Android) and enter the test's join code. The app records the screen and the
+# microphone while they use the real app with their own account, and shows
+# your steps as cards in between. `podojo usertests create` prints the join
+# code and the recorder's store links; you write the invite yourself.
+#
+# Required fields: usertest_id, title, recording_mode, steps
+# Optional fields: target_app, logo, welcome_text, promo_code, promo_code_info,
+#                  screening_questions, rejection_message, project_name,
+#                  live, collect_contact, max_responses
+# Not for these tests: prototype_url, prototype steps, the AI moderator,
+#                  required_device, language (the recorder app is English only)
+
+usertest_id: booking-a-ride-v1
+title: Booking a ride
+
+# Makes this a test of a live app. It can't be changed once the test exists.
+recording_mode: native-app
+
+# Optional: the app under test. Left out, it is the Bolt app. The task cards
+# open it with an "Open <name>" button, or its store page when it isn't
+# installed. A test runs on both platforms, so another app needs the link that
+# opens it on an iPhone and its package name on Android; the store links are
+# optional.
+# target_app:
+#   name: Bolt
+#   ios:
+#     open_url: bolt://
+#     store_url: https://apps.apple.com/app/id675033630
+#   android:
+#     package: ee.mtakso.client
+#     store_url: https://play.google.com/store/apps/details?id=ee.mtakso.client
+
+# Optional: replaces the recorder's consent notice (supports markdown)
+# welcome_text: |
+#   ## Before you start
+#   ...
+
+# Optional: reward shown on the last screen
+# promo_code: THANKS10
+# promo_code_info: "Use this code for 10% off your next ride"
+
+# Optional: set the test live (default: false). The recorder only takes the
+# join code of a live test. To check the wording first, open the preview link
+# that `create` prints: it shows your cards and questions in the browser.
+# live: true
+
+# Optional: ask for name and email after the last step (default: false)
+# collect_contact: true
+
+# Optional: close the test once this many testers have finished
+# max_responses: 20
+
+# Optional: closed questions, asked in the recorder before anything is
+# recorded. They work as in a browser test (`podojo usertests example`
+# explains screener, multi_select and quota).
+screening_questions:
+  - text: How often do you order a ride with an app?
+    options:
+      - text: Every week
+      - text: A few times a month
+      - text: Less often
+
+# Steps are the cards the tester sees, one at a time. All are type "screen":
+#   instruction  a briefing, with a "Continue" button
+#   task         something to do in the app under test: "Open <name>" switches
+#                to the app, and back in the recorder "Done with step" ends it
+#   question     answered out loud, ended with "Done with step"
+# Optional per step: text (markdown), and image or image_file as in a browser test.
+# A task in another app than the app under test (a competitor, say) is an
+# "instruction" step: there is no button for that app, so tell the tester to
+# switch to it themselves and to come back and tap "Continue" when done.
+steps:
+  - type: screen
+    variant: instruction
+    title: Welcome
+    text: |
+      Thank you for taking part. You'll use the Bolt app with your own
+      account, so anything you order is real. You don't need to order a ride.
+
+      Please think aloud as you go.
+
+  - type: screen
+    variant: task
+    title: Plan a ride
+    text: |
+      Find out what a ride from where you are to the nearest airport would
+      cost. Stop before you order it.
+
+  - type: screen
+    variant: question
+    title: Your impression
+    text: How easy was it to find the price? What, if anything, was unclear?
+"""
+
+
+def _target_app_errors(target_app) -> list[str]:
+    if not isinstance(target_app, dict):
+        return ["'target_app' must be a mapping with 'name', 'ios' and 'android'"]
+    errors = []
+    name = target_app.get("name")
+    if not (isinstance(name, str) and name.strip()):
+        errors.append("'target_app' needs a 'name' (it is on the \"Open <name>\" button)")
+    ios = target_app.get("ios")
+    open_url = ios.get("open_url") if isinstance(ios, dict) else None
+    if not (isinstance(open_url, str) and URL_SCHEME.match(open_url)):
+        errors.append("'target_app' needs 'ios: open_url', the link that opens the app (e.g. bolt://)")
+    android = target_app.get("android")
+    package = android.get("package") if isinstance(android, dict) else None
+    if not (isinstance(package, str) and ANDROID_PACKAGE.match(package)):
+        errors.append(
+            "'target_app' needs 'android: package', the app's package name (e.g. ee.mtakso.client)"
+        )
+    return errors
+
+
 def validate_usertest_data(data: dict) -> list[str]:
     """Validate user test YAML data, return list of error strings."""
     errors = []
+    recording_mode = data.get("recording_mode") or "browser"
+    if recording_mode not in RECORDING_MODES:
+        errors.append("'recording_mode' must be 'browser' or 'native-app'")
+    native = recording_mode == "native-app"
     for field in REQUIRED_FIELDS:
+        if native and field == "prototype_url":
+            continue
         if field not in data or data[field] is None:
             errors.append(f"Missing required field: '{field}'")
+
+    if native:
+        if data.get("prototype_url"):
+            errors.append("A native-app test has no 'prototype_url'")
+        if data.get("language") == "de":
+            errors.append("Native-app tests are English only")
+        if data.get("required_device") is not None:
+            errors.append("'required_device' is not for native-app tests")
+        if data.get("ai_moderator") is True:
+            errors.append("Native-app tests have no AI moderator")
+        if data.get("target_app") is not None:
+            errors.extend(_target_app_errors(data["target_app"]))
+    elif data.get("target_app") is not None:
+        errors.append("'target_app' is only for tests with 'recording_mode: native-app'")
 
     max_responses = data.get("max_responses")
     if max_responses is not None and (
@@ -353,6 +499,12 @@ def validate_usertest_data(data: dict) -> list[str]:
                         f"Step {i}: 'type' must be 'screen' or 'prototype', got '{step_type}'"
                     )
                 variant = step.get("variant")
+                if native and (step_type != "screen" or variant not in NATIVE_STEP_VARIANTS):
+                    errors.append(
+                        f"Step {i}: a native-app test only has screen steps with variant "
+                        "'instruction', 'task' or 'question'"
+                    )
+                    continue
                 if step_type == "screen" and variant is not None and variant not in VALID_STEP_VARIANTS:
                     errors.append(
                         f"Step {i}: 'variant' must be one of {sorted(VALID_STEP_VARIANTS)}, got '{variant}'"
@@ -624,6 +776,10 @@ def get_usertest(
     response_count = usertest.pop("response_count", 0) or 0
     for key in ("quota_counts", "id", "created_at", "created_by", "last_updated"):
         usertest.pop(key, None)
+    join_code = usertest.pop("join_code", None)
+    store_urls = usertest.pop("recorder_store_urls", None)
+    if usertest.get("recording_mode") == "browser":
+        usertest.pop("recording_mode")
 
     # Plain stdout, so `get > file.yaml` round-trips: rich would hard-wrap long
     # lines and eat [markup]. The info lines go to stderr for the same reason.
@@ -635,7 +791,24 @@ def get_usertest(
         err_console.print(f"Responses: {response_count}")
     if group:
         err_console.print(f"Preview: https://usertests.podojo.com/preview/{group}/{usertest_id}")
-        err_console.print(f"Live:    https://usertests.podojo.com/{group}?test={usertest_id}")
+        if not join_code:
+            err_console.print(f"Live:    https://usertests.podojo.com/{group}?test={usertest_id}")
+    for line in _how_to_join(join_code, store_urls):
+        err_console.print(line, markup=False)
+
+
+def _how_to_join(join_code: str | None, store_urls: dict | None) -> list[str]:
+    """What an invite to a native-app test has to carry: the recorder's store
+    links and the test's join code."""
+    if not join_code:
+        return []
+    store_urls = store_urls or {}
+    return [
+        f"Join code: {join_code}",
+        "Testers install User Test Recorder and enter the code:",
+        f"  iPhone:  {store_urls.get('ios', '')}",
+        f"  Android: {store_urls.get('android', '')}",
+    ]
 
 
 def _quota_status(usertest: dict) -> dict:
@@ -678,7 +851,7 @@ def _quota_status(usertest: dict) -> dict:
             closed_reason = f'every answer to "{closed_question}" is full'
         elif max_responses and response_count >= max_responses:
             closed_reason = "max responses reached"
-    return {
+    status = {
         "usertest_id": usertest.get("usertest_id"),
         "title": usertest.get("title"),
         "live": live,
@@ -687,6 +860,9 @@ def _quota_status(usertest: dict) -> dict:
         "closed_reason": closed_reason,
         "quotas": quotas,
     }
+    if usertest.get("join_code"):
+        status["join_code"] = usertest["join_code"]
+    return status
 
 
 @app.command("status")
@@ -711,6 +887,8 @@ def usertest_status(
         return
 
     typer.echo(f"{status['title']} · {'Live' if status['live'] else 'Not live'}")
+    if status.get("join_code"):
+        typer.echo(f"Join code: {status['join_code']}")
     if status["closed_reason"]:
         typer.echo(f"Closed automatically: {status['closed_reason']}")
     if status["max_responses"]:
@@ -776,6 +954,11 @@ def create_usertest(
     console.print(f"[green]Created user test:[/green] {usertest_id}")
     if group:
         console.print(f"  Preview: https://usertests.podojo.com/preview/{group}/{usertest_id}")
+    if data.get("recording_mode") == "native-app":
+        for line in _how_to_join(result.get("join_code"), result.get("recorder_store_urls")):
+            console.print(f"  {line}", markup=False)
+        return
+    if group:
         console.print(f"  Live:    https://usertests.podojo.com/{group}?test={usertest_id}")
     console.print(
         "\n[dim]To record participants' screens, every page of your prototype needs "
@@ -853,9 +1036,13 @@ def validate(
 
 
 @app.command("example")
-def example():
+def example(
+    native: bool = typer.Option(
+        False, "--native", help="Print the template for a test of a live app on the phone"
+    ),
+):
     """Print an example user test YAML template."""
-    print(EXAMPLE_YAML)
+    print(EXAMPLE_NATIVE_YAML if native else EXAMPLE_YAML)
 
 
 @app.command("snippet")

@@ -5,6 +5,23 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.39.0] - 2026-12-13
+
+### Added
+- User tests of a live app on the participant's phone: set
+  `recording_mode: native-app` in the YAML. Testers install the User Test
+  Recorder app (iPhone or Android) and enter the test's join code; the app
+  records the screen and the microphone while they use the real app, and shows
+  the steps as cards. `podojo usertests example --native` prints a template.
+  - The app under test is the Bolt app unless the YAML gives its own
+    `target_app`.
+  - Steps are `instruction`, `task` and `question` screens. Such a test has no
+    prototype, no AI moderator and no `required_device`, and is English only;
+    `podojo usertests validate` checks this.
+  - `create`, `get` and `status` show the join code, and `create` and `get`
+    the recorder's store links, for the invite you write. The mode can't be
+    changed once the test exists.
+
 ## [1.38.0] - 2026-12-05
 
 ### Added
