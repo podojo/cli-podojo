@@ -5,6 +5,14 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.40.0] - 2026-12-16
+
+### Added
+- `podojo audio download <batch-id>` saves the recording of an AI interview as
+  an MP3, with the participant and the interviewer mixed into one channel. Get
+  the batch ID from `podojo transcripts list`. Recordings are deleted 90 days
+  after the interview and can't be downloaded after that.
+
 ## [1.39.0] - 2026-12-13
 
 ### Added

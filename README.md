@@ -76,6 +76,18 @@ podojo transcripts download "Checkout Redesign" --all -o transcripts/
 `--all` saves one `<name> - <batch-id>.txt` per interview, so each file carries
 its batch ID for showreel clips.
 
+Where participants answered screening questions, the file lists their answers
+above the transcript.
+
+### AI interview audio
+
+```bash
+podojo audio download <batch-id> -o interview.mp3
+```
+
+Saves an AI interview's recording as MP3; `podojo transcripts list` shows the
+batch IDs. Recordings are deleted 90 days after the interview.
+
 ### Videos & showreels
 
 ```bash

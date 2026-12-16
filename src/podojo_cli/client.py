@@ -91,6 +91,18 @@ class PodojoClient:
         r.raise_for_status()
         return r.json()
 
+    # The server converts the recording before it answers.
+    AUDIO_TIMEOUT = httpx.Timeout(300.0)
+
+    def download_audio(self, batch_id: str) -> bytes:
+        r = httpx.get(
+            f"{self.base_url}/audio/{batch_id}",
+            headers=self._headers(),
+            timeout=self.AUDIO_TIMEOUT,
+        )
+        r.raise_for_status()
+        return r.content
+
     # Non-English clips wait for the server to translate them, retried once on
     # failure.
     SUBTITLES_TIMEOUT = httpx.Timeout(120.0)

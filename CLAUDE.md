@@ -13,7 +13,7 @@ CLI tool for the Podojo user research platform. Part of the Podojo multi-repo ar
 ## Usage
 
 Command groups (registered in `src/podojo_cli/main.py`): `auth`, `projects`, `interviews`,
-`usertests`, `aiinterviews`, `synth`, `transcripts`, `videos`, `showreel`. The CLI is
+`usertests`, `aiinterviews`, `synth`, `transcripts`, `audio`, `videos`, `showreel`. The CLI is
 self-documenting — use `podojo --help` and `podojo <group> --help` for current commands
 rather than maintaining a list here.
 
