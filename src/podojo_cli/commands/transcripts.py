@@ -22,11 +22,16 @@ def _format_date(value) -> str:
         return str(value)
 
 
+def _safe(name: str) -> str:
+    """Characters file systems reject become "_"."""
+    return re.sub(r'[\x00-\x1f/\\:*?"<>|]', "_", name.strip())
+
+
 def _filename(interview: dict) -> str:
     """Name plus batch ID, so a file maps back to its batch ID without a
-    lookup. Characters file systems reject become "_"."""
+    lookup."""
     batch_id = interview["batch_id"]
-    name = re.sub(r'[\x00-\x1f/\\:*?"<>|]', "_", (interview.get("batch_name") or "").strip())
+    name = _safe(interview.get("batch_name") or "")
     return f"{name} - {batch_id}.txt" if name else f"{batch_id}.txt"
 
 
@@ -37,16 +42,19 @@ def list_transcripts(project: str = typer.Argument(help="Project name")):
     data = client.list_transcripts(project)
 
     table = Table(title=f"Transcripts — {project} ({data['total']} total)")
+    interviews = data["interviews"]
+    with_tests = any(t.get("usertest_id") for t in interviews)
     table.add_column("Date")
     table.add_column("Batch ID", no_wrap=True)
     table.add_column("Name")
+    if with_tests:
+        table.add_column("User test", no_wrap=True)
 
-    for t in data["interviews"]:
-        table.add_row(
-            _format_date(t.get("date")),
-            t.get("batch_id", ""),
-            t.get("batch_name", ""),
-        )
+    for t in interviews:
+        row = [_format_date(t.get("date")), t.get("batch_id", ""), t.get("batch_name", "")]
+        if with_tests:
+            row.append(t.get("usertest_id") or "")
+        table.add_row(*row)
 
     print_table(console, table)
 
@@ -55,6 +63,8 @@ def _download_all(client: PodojoClient, project: str, folder: Path) -> None:
     data = client.list_transcripts(project)
     interviews = data["interviews"]
     folder.mkdir(parents=True, exist_ok=True)
+    # Several user test links can file into one project; each gets a subfolder.
+    by_test = len({i["usertest_id"] for i in interviews if i.get("usertest_id")}) > 1
 
     missing = []
     for interview in interviews:
@@ -62,7 +72,11 @@ def _download_all(client: PodojoClient, project: str, folder: Path) -> None:
         if not text.strip():
             missing.append(interview.get("batch_name") or interview["batch_id"])
             continue
-        path = folder / _filename(interview)
+        target = folder
+        if by_test and interview.get("usertest_id"):
+            target = folder / _safe(interview["usertest_id"])
+            target.mkdir(exist_ok=True)
+        path = target / _filename(interview)
         path.write_text(text, encoding="utf-8")
         console.print(f"Saved {path}", soft_wrap=True, markup=False)
 
@@ -86,7 +100,10 @@ def download_transcript(
         None, "-o", "--output", help="Output file path, or the folder for --all (default: current folder)"
     ),
 ):
-    """Download a transcript, or all of a project's transcripts with --all."""
+    """Download a transcript, or all of a project's transcripts with --all.
+
+    With --all, a project that holds sessions of several user tests gets one
+    subfolder per test."""
     if bool(batch_id) == all_:
         console.print("[red]Error:[/red] Pass either a batch ID or --all.")
         raise typer.Exit(1)

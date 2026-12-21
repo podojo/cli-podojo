@@ -5,6 +5,17 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.41.0] - 2026-12-21
+
+### Added
+- `podojo transcripts download <project> --all` puts the transcripts of a
+  project that holds sessions of several user tests (links that share a
+  `project_name`) into one subfolder per test, named after its `usertest_id`.
+  Interviews that aren't from a user test stay in the main folder.
+- `podojo transcripts list` shows a "User test" column for such sessions, and
+  every downloaded transcript of a user test session names its test in the
+  `[INTERVIEW]` header (`usertest_id: ...`).
+
 ## [1.40.0] - 2026-12-16
 
 ### Added

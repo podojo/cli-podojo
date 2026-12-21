@@ -74,7 +74,9 @@ podojo transcripts download "Checkout Redesign" --all -o transcripts/
 ```
 
 `--all` saves one `<name> - <batch-id>.txt` per interview, so each file carries
-its batch ID for showreel clips.
+its batch ID for showreel clips. When several user test links file into the
+same project (a shared `project_name`), each test's transcripts go into a
+subfolder named after its `usertest_id`.
 
 Where participants answered screening questions, the file lists their answers
 above the transcript.
