@@ -5,6 +5,20 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.43.0] - 2026-12-22
+
+### Added
+- `podojo interviews quality <batch-id>` shows the quality check of an AI
+  interview or user test session: the verdict (`ok` or `poor`), one sentence on
+  what happened, and the reasons with their place in the recording. A poor
+  session is flagged in the app. Where the automatic check is switched on for
+  your workspace, new sessions are checked once a day.
+- `podojo interviews quality <batch-id> --verdict ok` (or `--verdict poor
+  --summary "..." --reason "code@MM:SS: note"`) sets the verdict yourself, for
+  example to clear a flag you disagree with.
+- `podojo transcripts list` shows a "Quality" column once a session of the
+  project has been checked.
+
 ## [1.42.0] - 2026-12-22
 
 ### Changed

@@ -84,3 +84,110 @@ def test_upload_interview_missing_file(runner, tmp_path):
     result = runner.invoke(app, ["interviews", "upload", str(missing), "--project", "Alpha"])
 
     assert result.exit_code != 0
+
+
+POOR_CHECK = {
+    "verdict": "poor",
+    "summary": "Ended every task within seconds.",
+    "reasons": [{"code": "no_engagement", "note": "Tasks closed right after opening", "at": "00:41"}],
+    "checked_at": "2026-12-22T06:00:00+00:00",
+    "checked_by": "quality-check",
+}
+
+
+def test_show_interview_quality(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="GET",
+        url="http://test.local/api/v1/interviews/batch-xyz/quality",
+        json={"batch_id": "batch-xyz", "quality_check": POOR_CHECK},
+    )
+
+    result = runner.invoke(app, ["interviews", "quality", "batch-xyz"])
+
+    assert result.exit_code == 0
+    assert "poor" in result.output and "2026-12-22" in result.output
+    assert "Ended every task within seconds." in result.output
+    assert "no_engagement at 00:41: Tasks closed right after opening" in result.output
+
+
+def test_show_interview_quality_unchecked(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="GET",
+        url="http://test.local/api/v1/interviews/batch-xyz/quality",
+        json={"batch_id": "batch-xyz", "quality_check": None},
+    )
+
+    result = runner.invoke(app, ["interviews", "quality", "batch-xyz"])
+
+    assert result.exit_code == 0
+    assert "has not been checked" in result.output
+
+
+def test_set_interview_quality(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="PUT",
+        url="http://test.local/api/v1/interviews/batch-xyz/quality",
+        match_json={
+            "verdict": "poor",
+            "summary": "Ended every task within seconds.",
+            "reasons": [
+                {"code": "no_engagement", "at": "00:41", "note": "Tasks closed right after opening"},
+                {"code": "silent", "at": None, "note": "Says 12 words"},
+            ],
+        },
+        json={"batch_id": "batch-xyz", "quality_check": POOR_CHECK},
+    )
+
+    result = runner.invoke(app, [
+        "interviews", "quality", "batch-xyz", "--verdict", "poor",
+        "--summary", "Ended every task within seconds.",
+        "--reason", "no_engagement@00:41: Tasks closed right after opening",
+        "--reason", "silent: Says 12 words",
+    ])
+
+    assert result.exit_code == 0
+    assert "poor" in result.output
+
+
+def test_set_interview_quality_ok_overrides_without_reasons(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="PUT",
+        url="http://test.local/api/v1/interviews/batch-xyz/quality",
+        match_json={"verdict": "ok", "summary": "", "reasons": []},
+        json={"batch_id": "batch-xyz", "quality_check": {"verdict": "ok", "summary": "", "reasons": []}},
+    )
+
+    result = runner.invoke(app, ["interviews", "quality", "batch-xyz", "--verdict", "ok"])
+
+    assert result.exit_code == 0
+    assert "ok" in result.output
+
+
+def test_set_interview_quality_poor_needs_summary_and_reason(runner):
+    result = runner.invoke(app, ["interviews", "quality", "batch-xyz", "--verdict", "poor"])
+
+    assert result.exit_code != 0
+    assert "needs --summary" in result.output
+
+
+def test_set_interview_quality_rejects_malformed_reason(runner):
+    result = runner.invoke(app, [
+        "interviews", "quality", "batch-xyz", "--verdict", "poor",
+        "--summary", "Rushed.", "--reason", "just some text",
+    ])
+
+    assert result.exit_code != 0
+
+
+def test_interview_quality_not_found(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="GET",
+        url="http://test.local/api/v1/interviews/ghost/quality",
+        status_code=404,
+        json={"detail": "Interview not found"},
+    )
+
+    result = runner.invoke(app, ["interviews", "quality", "ghost"])
+
+    assert result.exit_code == 1
+    assert "not found" in result.output

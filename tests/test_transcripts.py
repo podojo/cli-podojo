@@ -30,6 +30,26 @@ def test_list_transcripts(runner, httpx_mock):
     assert "session_2" in result.output
 
 
+def test_list_transcripts_shows_quality_once_a_session_was_checked(runner, httpx_mock):
+    httpx_mock.add_response(
+        method="GET",
+        url="http://test.local/api/v1/projects/Alpha/transcripts",
+        json={
+            "project": "Alpha",
+            "total": 2,
+            "interviews": [
+                {"batch_id": "batch-1", "batch_name": "session_1", "quality_check": {"verdict": "poor"}},
+                {"batch_id": "batch-2", "batch_name": "session_2", "quality_check": None},
+            ],
+        },
+    )
+
+    result = runner.invoke(app, ["transcripts", "list", "Alpha"])
+
+    assert result.exit_code == 0
+    assert "Quality" in result.output and "poor" in result.output
+
+
 BATCH_ID = "62d1b9bf-8f03-41d1-b5e0-d0c4bd0e7eb6"
 
 

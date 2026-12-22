@@ -81,6 +81,19 @@ into a subfolder named after its ID.
 Where participants answered screening questions, the file lists their answers
 above the transcript.
 
+```bash
+podojo interviews quality <batch-id>
+podojo interviews quality <batch-id> --verdict ok
+```
+
+The quality check says whether an AI interview or user test session is itself
+usable (it broke, the participant rushed or stayed silent, the audio cannot be
+understood, a repeat, a tester). A poor session is flagged in the app and in
+`podojo transcripts list`; nothing is excluded because of it. The first command
+shows the verdict and its reasons, the second clears a flag you disagree with.
+Where the automatic check is switched on for your workspace, new sessions are
+checked once a day.
+
 ### AI interview audio
 
 ```bash

@@ -59,6 +59,20 @@ class PodojoClient:
         r.raise_for_status()
         return r.json()
 
+    def get_interview_quality(self, batch_id: str) -> dict:
+        r = httpx.get(f"{self.base_url}/interviews/{batch_id}/quality", headers=self._headers())
+        r.raise_for_status()
+        return r.json()
+
+    def set_interview_quality(self, batch_id: str, check: dict) -> dict:
+        r = httpx.put(
+            f"{self.base_url}/interviews/{batch_id}/quality",
+            json=check,
+            headers=self._headers(),
+        )
+        r.raise_for_status()
+        return r.json()
+
     def list_transcripts(self, project: str) -> dict:
         r = httpx.get(
             f"{self.base_url}/projects/{project}/transcripts",

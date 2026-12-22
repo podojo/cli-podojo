@@ -8,6 +8,7 @@ from rich.table import Table
 
 from ..client import PodojoClient
 from ..tables import print_table
+from .interviews import VERDICT_COLORS
 
 app = typer.Typer(help="Manage transcripts")
 console = Console()
@@ -20,6 +21,14 @@ def _format_date(value) -> str:
         return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M")
     except (ValueError, AttributeError):
         return str(value)
+
+
+def _format_quality(check) -> str:
+    """The verdict of the quality check; empty until the session was checked."""
+    if not check:
+        return ""
+    verdict = check.get("verdict", "")
+    return f"[{VERDICT_COLORS.get(verdict, 'white')}]{verdict}[/]"
 
 
 def _safe(name: str) -> str:
@@ -49,11 +58,16 @@ def list_transcripts(project: str = typer.Argument(help="Project name")):
     table.add_column("Name")
     if with_studies:
         table.add_column("Study", no_wrap=True)
+    with_quality = any(t.get("quality_check") for t in interviews)
+    if with_quality:
+        table.add_column("Quality")
 
     for t in interviews:
         row = [_format_date(t.get("date")), t.get("batch_id", ""), t.get("batch_name", "")]
         if with_studies:
             row.append(t.get("study_id") or "")
+        if with_quality:
+            row.append(_format_quality(t.get("quality_check")))
         table.add_row(*row)
 
     print_table(console, table)
