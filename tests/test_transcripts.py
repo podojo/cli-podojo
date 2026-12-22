@@ -97,7 +97,7 @@ def test_download_transcript_needs_batch_id_or_all(runner):
         assert "Pass either a batch ID or --all" in result.output
 
 
-def test_download_all_transcripts_splits_user_tests_into_folders(runner, httpx_mock, tmp_path):
+def test_download_all_transcripts_splits_studies_into_folders(runner, httpx_mock, tmp_path):
     httpx_mock.add_response(
         method="GET",
         url="http://test.local/api/v1/projects/Alpha/transcripts",
@@ -105,8 +105,8 @@ def test_download_all_transcripts_splits_user_tests_into_folders(runner, httpx_m
             "project": "Alpha",
             "total": 3,
             "interviews": [
-                {"batch_id": "batch-1", "batch_name": "s1", "usertest_id": "checkout-ng-v1"},
-                {"batch_id": "batch-2", "batch_name": "s2", "usertest_id": "checkout-pt-v1"},
+                {"batch_id": "batch-1", "batch_name": "s1", "study_type": "usertest", "study_id": "checkout-ng-v1"},
+                {"batch_id": "batch-2", "batch_name": "s2", "study_type": "ai-interview", "study_id": "checkout-pt-v1"},
                 {"batch_id": "batch-3", "batch_name": "upload"},
             ],
         },
@@ -126,14 +126,14 @@ def test_download_all_transcripts_splits_user_tests_into_folders(runner, httpx_m
     assert "Downloaded 3 transcripts" in result.output
 
 
-def test_download_all_transcripts_of_one_user_test_stays_flat(runner, httpx_mock, tmp_path):
+def test_download_all_transcripts_of_one_study_stays_flat(runner, httpx_mock, tmp_path):
     httpx_mock.add_response(
         method="GET",
         url="http://test.local/api/v1/projects/Alpha/transcripts",
         json={
             "project": "Alpha",
             "total": 1,
-            "interviews": [{"batch_id": "batch-1", "batch_name": "s1", "usertest_id": "checkout-ng-v1"}],
+            "interviews": [{"batch_id": "batch-1", "batch_name": "s1", "study_id": "checkout-ng-v1"}],
         },
     )
     httpx_mock.add_response(
@@ -146,7 +146,7 @@ def test_download_all_transcripts_of_one_user_test_stays_flat(runner, httpx_mock
     assert (tmp_path / "s1 - batch-1.txt").read_text() == "Hi"
 
 
-def test_list_transcripts_shows_user_test(runner, httpx_mock, monkeypatch):
+def test_list_transcripts_shows_study(runner, httpx_mock, monkeypatch):
     monkeypatch.setenv("COLUMNS", "200")
     httpx_mock.add_response(
         method="GET",
@@ -154,12 +154,12 @@ def test_list_transcripts_shows_user_test(runner, httpx_mock, monkeypatch):
         json={
             "project": "Alpha",
             "total": 1,
-            "interviews": [{"batch_id": "batch-1", "batch_name": "s1", "usertest_id": "checkout-ng-v1"}],
+            "interviews": [{"batch_id": "batch-1", "batch_name": "s1", "study_id": "checkout-ng-v1"}],
         },
     )
 
     result = runner.invoke(app, ["transcripts", "list", "Alpha"])
 
     assert result.exit_code == 0
-    assert "User test" in result.output
+    assert "Study" in result.output
     assert "checkout-ng-v1" in result.output

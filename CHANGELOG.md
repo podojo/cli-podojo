@@ -5,6 +5,21 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.42.0] - 2026-12-22
+
+### Changed
+- `podojo transcripts download <project> --all` now also splits a project that
+  holds sessions of several AI interviews into one subfolder per interview,
+  not only user tests. Each subfolder is named after the ID of its user test
+  or AI interview.
+- `podojo transcripts list` names that ID in a "Study" column, which replaces
+  "User test" and is also filled for AI interview sessions.
+- The `[INTERVIEW]` header of a downloaded transcript names the study as
+  `study_type: usertest` or `study_type: ai-interview` plus `study_id: ...`,
+  in place of `usertest_id: ...`.
+- Both commands cover every interview of a project. Before, only the newest
+  100 were listed and downloaded.
+
 ## [1.41.0] - 2026-12-21
 
 ### Added

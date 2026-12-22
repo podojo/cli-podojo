@@ -43,17 +43,17 @@ def list_transcripts(project: str = typer.Argument(help="Project name")):
 
     table = Table(title=f"Transcripts — {project} ({data['total']} total)")
     interviews = data["interviews"]
-    with_tests = any(t.get("usertest_id") for t in interviews)
+    with_studies = any(t.get("study_id") for t in interviews)
     table.add_column("Date")
     table.add_column("Batch ID", no_wrap=True)
     table.add_column("Name")
-    if with_tests:
-        table.add_column("User test", no_wrap=True)
+    if with_studies:
+        table.add_column("Study", no_wrap=True)
 
     for t in interviews:
         row = [_format_date(t.get("date")), t.get("batch_id", ""), t.get("batch_name", "")]
-        if with_tests:
-            row.append(t.get("usertest_id") or "")
+        if with_studies:
+            row.append(t.get("study_id") or "")
         table.add_row(*row)
 
     print_table(console, table)
@@ -63,8 +63,9 @@ def _download_all(client: PodojoClient, project: str, folder: Path) -> None:
     data = client.list_transcripts(project)
     interviews = data["interviews"]
     folder.mkdir(parents=True, exist_ok=True)
-    # Several user test links can file into one project; each gets a subfolder.
-    by_test = len({i["usertest_id"] for i in interviews if i.get("usertest_id")}) > 1
+    # Several user tests or AI interviews can file into one project; each gets
+    # a subfolder.
+    by_study = len({i["study_id"] for i in interviews if i.get("study_id")}) > 1
 
     missing = []
     for interview in interviews:
@@ -73,8 +74,8 @@ def _download_all(client: PodojoClient, project: str, folder: Path) -> None:
             missing.append(interview.get("batch_name") or interview["batch_id"])
             continue
         target = folder
-        if by_test and interview.get("usertest_id"):
-            target = folder / _safe(interview["usertest_id"])
+        if by_study and interview.get("study_id"):
+            target = folder / _safe(interview["study_id"])
             target.mkdir(exist_ok=True)
         path = target / _filename(interview)
         path.write_text(text, encoding="utf-8")
@@ -102,8 +103,8 @@ def download_transcript(
 ):
     """Download a transcript, or all of a project's transcripts with --all.
 
-    With --all, a project that holds sessions of several user tests gets one
-    subfolder per test."""
+    With --all, a project that holds sessions of several user tests or AI
+    interviews gets one subfolder per study."""
     if bool(batch_id) == all_:
         console.print("[red]Error:[/red] Pass either a batch ID or --all.")
         raise typer.Exit(1)
