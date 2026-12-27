@@ -85,4 +85,4 @@ api_key = "your-api-key"
 
 ## Linting
 
-`uv run ruff check .` must pass: the pre-push hook (`.githooks/pre-push`, via `core.hooksPath`) runs it and stops on any finding. The rule set is in `pyproject.toml`.
+`uv run ruff check .` must pass: the pre-push hook (`.githooks/pre-push`, via `core.hooksPath`) runs it and stops on any finding. The rule set is in `pyproject.toml`. The hook also stops a push whose `uv.lock` does not match `pyproject.toml`, which happens when a version bump is committed without the lock file.
