@@ -82,3 +82,7 @@ Set via env vars or `~/.podojo.toml`:
 base_url = "https://your-api.example.com"
 api_key = "your-api-key"
 ```
+
+## Linting
+
+`uv run ruff check .` must pass: the pre-push hook (`.githooks/pre-push`, via `core.hooksPath`) runs it and stops on any finding. The rule set is in `pyproject.toml`.

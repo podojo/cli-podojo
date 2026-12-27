@@ -4,7 +4,6 @@ import keyring
 import pytest
 from typer.testing import CliRunner
 
-from podojo_cli.main import app
 
 
 class InMemoryKeyring(keyring.backend.KeyringBackend):

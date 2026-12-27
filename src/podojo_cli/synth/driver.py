@@ -7,7 +7,6 @@ Run via: python -m podojo_cli.synth.driver --url <preview-url> --session-dir <di
 """
 import argparse
 import json
-import os
 import time
 import traceback
 from pathlib import Path

@@ -137,7 +137,7 @@ def create_showreel(
         parts: list[str] = []
         console.print(f"\nProcessing {len(clips)} clip(s)…")
 
-        for i, (clip, cues) in enumerate(zip(clips, clip_cues), 1):
+        for i, (clip, cues) in enumerate(zip(clips, clip_cues, strict=True), 1):
             participant = clip["participant"]
             country = clip["country"]
             topic = clip["topic"]

@@ -62,9 +62,9 @@ def _print_brief(usertest: dict) -> None:
 
     if steps:
         labels = [_step_label(s) for s in steps]
-        width = max((len(l) for l in labels), default=0)
+        width = max((len(label) for label in labels), default=0)
         console.print("\n[bold]Steps:[/bold]")
-        for i, (step, label) in enumerate(zip(steps, labels), 1):
+        for i, (step, label) in enumerate(zip(steps, labels, strict=True), 1):
             step_title = step.get("title") if isinstance(step, dict) else ""
             console.print(
                 f"  {i}. {label.ljust(width)}  — {escape(str(step_title or ''))}"
