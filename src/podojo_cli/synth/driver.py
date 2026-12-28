@@ -20,7 +20,7 @@ def main() -> None:
     args = ap.parse_args()
 
     try:
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import sync_playwright  # pyright: ignore[reportMissingImports] -- optional extra
     except ImportError:
         _write_error(
             args.session_dir,

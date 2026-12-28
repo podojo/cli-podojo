@@ -20,3 +20,8 @@ uv run ruff check . || {
   echo "pre-push: Ruff reported errors — fix them (uv run ruff check .) before pushing."
   exit 1
 }
+echo "Running Pyright before push..."
+uv run pyright || {
+  echo "pre-push: Pyright reported errors — fix them (uv run pyright) before pushing."
+  exit 1
+}

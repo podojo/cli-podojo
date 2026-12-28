@@ -12,9 +12,11 @@ import time
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import cast
 
 import httpx
 import keyring
+import keyring.errors
 
 from .config import clear_secret, load_secret, save_secret
 
@@ -59,6 +61,11 @@ def fetch_auth_config(base_url: str) -> dict | None:
     return r.json()
 
 
+class _CallbackServer(HTTPServer):
+    params: dict | None = None
+    timeout = 1
+
+
 class _CallbackHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
@@ -66,7 +73,7 @@ class _CallbackHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         params = dict(urllib.parse.parse_qsl(url.query))
-        self.server.params = params
+        cast(_CallbackServer, self.server).params = params
         if "code" in params:
             page = PAGE.format(title="You're logged in", text="You can close this tab and return to the terminal.")
         else:
@@ -78,24 +85,21 @@ class _CallbackHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
 
-def _start_callback_server() -> HTTPServer:
+def _start_callback_server() -> _CallbackServer:
     for port in CALLBACK_PORTS:
         try:
-            server = HTTPServer(("127.0.0.1", port), _CallbackHandler)
+            return _CallbackServer(("127.0.0.1", port), _CallbackHandler)
         except OSError:
             continue
-        server.params = None
-        server.timeout = 1
-        return server
     ports = ", ".join(str(p) for p in CALLBACK_PORTS)
     raise LoginError(f"Ports {ports} are all in use; free one of them to log in.")
 
 
-def _wait_for_callback(server: HTTPServer) -> dict:
+def _wait_for_callback(server: _CallbackServer) -> dict:
     deadline = time.monotonic() + LOGIN_TIMEOUT
     while server.params is None:
         if time.monotonic() > deadline:

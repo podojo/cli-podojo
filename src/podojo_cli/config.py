@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import keyring
+import keyring.errors
 import tomllib
 
 KEYRING_SERVICE = "podojo-cli"

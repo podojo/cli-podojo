@@ -40,7 +40,7 @@ Changelog = "https://github.com/podojo/cli-podojo/blob/main/CHANGELOG.md"
 podojo = "podojo_cli.main:app"
 
 [dependency-groups]
-dev = ["pytest>=8.0", "pytest-httpx>=0.35", "ruff>=0.17.8"]
+dev = ["pytest>=8.0", "pytest-httpx>=0.35", "ruff>=0.17.8", "pyright>=1.1.414"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "B"]
@@ -50,6 +50,12 @@ ignore = [
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.pyright]
+include = ["src"]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
 
 [build-system]
 requires = ["hatchling"]
