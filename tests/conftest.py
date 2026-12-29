@@ -55,3 +55,10 @@ def wide_terminal(monkeypatch):
     """Rich wraps table cells in the default 80-column test terminal, which
     breaks substring assertions on wider tables."""
     monkeypatch.setenv("COLUMNS", "120")
+
+
+@pytest.fixture(autouse=True)
+def plain_output(monkeypatch):
+    """Typer forces colored output under GITHUB_ACTIONS, and the escape codes
+    break substring assertions on error messages."""
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", False)
