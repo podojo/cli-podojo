@@ -25,3 +25,8 @@ uv run pyright || {
   echo "pre-push: Pyright reported errors — fix them (uv run pyright) before pushing."
   exit 1
 }
+echo "Running pytest before push..."
+uv run pytest -q || {
+  echo "pre-push: pytest reported failures — fix them (uv run pytest) before pushing."
+  exit 1
+}

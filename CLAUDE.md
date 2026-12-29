@@ -83,6 +83,6 @@ base_url = "https://your-api.example.com"
 api_key = "your-api-key"
 ```
 
-## Linting and type checking
+## Linting, type checking and tests
 
-`uv run ruff check .` and `uv run pyright` must pass: the pre-push hook (`.githooks/pre-push`, via `core.hooksPath`) runs both and stops on any finding. Ruff's rule set and Pyright's scope (`src`, standard mode) are in `pyproject.toml`. The hook also stops a push whose `uv.lock` does not match `pyproject.toml`, which happens when a version bump is committed without the lock file.
+`uv run ruff check .`, `uv run pyright` and `uv run pytest` must pass: the pre-push hook (`.githooks/pre-push`, via `core.hooksPath`) runs all three and stops on any finding, and the publish workflow (`.github/workflows/publish.yml`) runs them again before it builds, so a failure blocks the PyPI release. Ruff's rule set and Pyright's scope (`src`, standard mode) are in `pyproject.toml`. The hook also stops a push whose `uv.lock` does not match `pyproject.toml`, which happens when a version bump is committed without the lock file.
