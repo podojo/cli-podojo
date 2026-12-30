@@ -199,10 +199,13 @@ podojo aiinterviews create -f my-interview.yaml
 podojo aiinterviews list
 podojo aiinterviews get checkout-experience-v1
 podojo aiinterviews update checkout-experience-v1 -f changes.yaml
+podojo aiinterviews reset-preview checkout-experience-v1   # new preview link; old ones stop working
 podojo aiinterviews delete checkout-experience-v1
 ```
 
-`create` and `get` print the participant Preview and Live URLs. The frontend
+`create` and `get` print the participant Preview and Live URLs. The Preview URL
+carries the study's preview key (`?key=...`): anyone you send it to can try the
+study, and `reset-preview` replaces the key if a link got out. The frontend
 base URL can be overridden via `ai_interviews_url` in `~/.podojo.toml` or
 `PODOJO_AI_INTERVIEWS_URL`.
 

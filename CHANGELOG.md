@@ -5,6 +5,18 @@ All notable changes to the Podojo CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
+## [1.44.0] - 2026-12-30
+
+### Changed
+- The Preview URL that `podojo aiinterviews create` and `get` print now carries
+  the study's preview key (`?key=...`). The interview app runs a preview only
+  with that key, so preview links from before this version no longer work: run
+  `podojo aiinterviews get <id>` for the new one. The Live URL is unchanged.
+
+### Added
+- `podojo aiinterviews reset-preview <id>` replaces a study's preview link, so
+  the links shared so far stop working.
+
 ## [1.43.0] - 2026-12-22
 
 ### Added

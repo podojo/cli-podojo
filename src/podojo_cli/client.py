@@ -223,6 +223,22 @@ class PodojoClient:
         r.raise_for_status()
         return r.json()
 
+    def get_ai_interview_preview_key(self, interview_id: str) -> dict:
+        r = httpx.get(
+            f"{self.base_url}/ai-interviews/{interview_id}/preview-key",
+            headers=self._headers(),
+        )
+        r.raise_for_status()
+        return r.json()
+
+    def reset_ai_interview_preview_key(self, interview_id: str) -> dict:
+        r = httpx.post(
+            f"{self.base_url}/ai-interviews/{interview_id}/preview-key",
+            headers=self._headers(),
+        )
+        r.raise_for_status()
+        return r.json()
+
     def upload_ai_interview_image(self, file_path: Path) -> dict:
         content_type = self.IMAGE_CONTENT_TYPES.get(file_path.suffix.lower())
         if content_type is None:

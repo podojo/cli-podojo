@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import typer
@@ -468,6 +469,12 @@ def _ai_interviews_url() -> str:
     return load_config()["ai_interviews_url"].rstrip("/")
 
 
+def _preview_url(group: str, interview_id: str, preview_key: str) -> str:
+    """The study's preview link. It carries the study's preview key: the
+    interview app runs a preview only for that key."""
+    return f"{_ai_interviews_url()}/preview/{group}/{interview_id}?key={quote(preview_key, safe='')}"
+
+
 @app.command("list")
 def list_ai_interviews(
     skip: int = typer.Option(0, help="Number of AI interviews to skip"),
@@ -543,9 +550,14 @@ def get_ai_interview(
     elif response_count:
         err_console.print(f"Responses: {response_count}")
     if group:
-        base = _ai_interviews_url()
-        err_console.print(f"Preview: {base}/preview/{group}/{interview_id}")
-        err_console.print(f"Live:    {base}/{group}/{interview_id}")
+        try:
+            preview_key = client.get_ai_interview_preview_key(interview_id)["preview_key"]
+        except httpx.HTTPError:
+            # The study itself is already printed; only the preview link is left out.
+            preview_key = None
+        if preview_key:
+            err_console.print(f"Preview: {_preview_url(group, interview_id, preview_key)}")
+        err_console.print(f"Live:    {_ai_interviews_url()}/{group}/{interview_id}")
 
 
 @app.command("create")
@@ -579,9 +591,13 @@ def create_ai_interview(
     console.print(f"[green]Created AI interview:[/green] {interview_id}")
     _print_translation_note(result)
     if group:
-        base = _ai_interviews_url()
-        console.print(f"  Preview: {base}/preview/{group}/{interview_id}")
-        console.print(f"  Live:    {base}/{group}/{interview_id}")
+        if result.get("preview_key"):
+            # soft_wrap: a wrapped link is not clickable and does not copy in one piece.
+            console.print(
+                f"  Preview: {_preview_url(group, interview_id, result['preview_key'])}",
+                soft_wrap=True,
+            )
+        console.print(f"  Live:    {_ai_interviews_url()}/{group}/{interview_id}")
 
 
 @app.command("update")
@@ -606,6 +622,35 @@ def update_ai_interview(
 
     console.print(f"[green]Updated AI interview:[/green] {result.get('interview_id', interview_id)}")
     _print_translation_note(result)
+
+
+@app.command("reset-preview")
+def reset_preview(
+    interview_id: str = typer.Argument(help="AI interview ID whose preview link to reset"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+):
+    """Replace an AI interview's preview link; the links shared so far stop working."""
+    if not yes:
+        typer.confirm(
+            f"Reset the preview link of '{interview_id}'? Preview links shared so far stop working",
+            abort=True,
+        )
+
+    client = PodojoClient()
+    try:
+        result = client.reset_ai_interview_preview_key(interview_id)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            console.print(f"[red]Error:[/red] AI interview '{interview_id}' not found")
+        else:
+            console.print(f"[red]Error:[/red] {_format_api_error(e)}")
+        raise typer.Exit(1)
+
+    console.print(f"[green]Reset preview link:[/green] {interview_id}")
+    console.print(
+        f"  Preview: {_preview_url(result['group'], interview_id, result['preview_key'])}",
+        soft_wrap=True,
+    )
 
 
 @app.command("delete")

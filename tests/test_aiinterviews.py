@@ -100,6 +100,11 @@ def test_get_ai_interview(runner, httpx_mock):
         json=GET_RESPONSE,
     )
 
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1/preview-key",
+        json={"interview_id": "ai-1", "group": "test-group", "preview_key": "study-key"},
+    )
+
     result = runner.invoke(app, ["aiinterviews", "get", "ai-1"])
 
     assert result.exit_code == 0
@@ -114,8 +119,27 @@ def test_get_ai_interview(runner, httpx_mock):
     assert "created_at" not in result.output
     assert "created_by" not in result.output
     assert "group: test-group" not in result.output
-    # URLs should be displayed
-    assert "http://interviews.test.local/preview/test-group/ai-1" in result.output
+    # URLs should be displayed; the preview link carries the study's key
+    assert "http://interviews.test.local/preview/test-group/ai-1?key=study-key" in result.output
+    assert "http://interviews.test.local/test-group/ai-1" in result.output
+
+
+def test_get_ai_interview_without_a_preview_key_shows_only_the_live_link(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1",
+        json=GET_RESPONSE,
+    )
+    # A server from before preview keys has no such route.
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1/preview-key",
+        status_code=404,
+        json={"detail": "Not Found"},
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "get", "ai-1"])
+
+    assert result.exit_code == 0
+    assert "Preview" not in result.output
     assert "http://interviews.test.local/test-group/ai-1" in result.output
 
 
@@ -124,6 +148,10 @@ def test_get_ai_interview_stdout_round_trips(runner, httpx_mock):
     httpx_mock.add_response(
         url="http://test.local/api/v1/ai-interviews/ai-1",
         json={**GET_RESPONSE, "overview": overview},
+    )
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1/preview-key",
+        json={"interview_id": "ai-1", "group": "test-group", "preview_key": "study-key"},
     )
 
     result = runner.invoke(app, ["aiinterviews", "get", "ai-1"])
@@ -138,6 +166,10 @@ def test_get_ai_interview_leaves_out_translations(runner, httpx_mock):
     httpx_mock.add_response(
         url="http://test.local/api/v1/ai-interviews/ai-1",
         json={**GET_RESPONSE, "language": "de", "translations": {"de": {"title": "Interview Eins"}}},
+    )
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1/preview-key",
+        json={"interview_id": "ai-1", "group": "test-group", "preview_key": "study-key"},
     )
 
     result = runner.invoke(app, ["aiinterviews", "get", "ai-1"])
@@ -172,6 +204,7 @@ def test_create_ai_interview(runner, httpx_mock, tmp_path):
             "interview_id": "test-interview-1",
             "title": "Test AI Interview",
             "group": "test-group",
+            "preview_key": "study-key",
         },
     )
 
@@ -179,7 +212,10 @@ def test_create_ai_interview(runner, httpx_mock, tmp_path):
 
     assert result.exit_code == 0
     assert "test-interview-1" in result.output
-    assert "http://interviews.test.local/preview/test-group/test-interview-1" in result.output
+    assert (
+        "http://interviews.test.local/preview/test-group/test-interview-1?key=study-key"
+        in result.output
+    )
     assert "http://interviews.test.local/test-group/test-interview-1" in result.output
 
 
@@ -374,6 +410,40 @@ def test_update_ai_interview_not_found(runner, httpx_mock, tmp_path):
     )
 
     result = runner.invoke(app, ["aiinterviews", "update", "nonexistent", "-f", str(yaml_file)])
+
+    assert result.exit_code == 1
+    assert "not found" in result.output
+
+
+def test_reset_preview(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/ai-1/preview-key",
+        method="POST",
+        json={"interview_id": "ai-1", "group": "test-group", "preview_key": "new-key"},
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "reset-preview", "ai-1", "--yes"])
+
+    assert result.exit_code == 0
+    assert "http://interviews.test.local/preview/test-group/ai-1?key=new-key" in result.output
+
+
+def test_reset_preview_asks_first(runner, httpx_mock):
+    result = runner.invoke(app, ["aiinterviews", "reset-preview", "ai-1"], input="n\n")
+
+    assert result.exit_code == 1
+    assert not httpx_mock.get_requests()
+
+
+def test_reset_preview_not_found(runner, httpx_mock):
+    httpx_mock.add_response(
+        url="http://test.local/api/v1/ai-interviews/nonexistent/preview-key",
+        method="POST",
+        status_code=404,
+        json={"detail": "AI interview not found"},
+    )
+
+    result = runner.invoke(app, ["aiinterviews", "reset-preview", "nonexistent", "--yes"])
 
     assert result.exit_code == 1
     assert "not found" in result.output
